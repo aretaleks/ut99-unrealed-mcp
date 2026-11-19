@@ -1449,11 +1449,18 @@ def open_existing_map(path: str, new_name: str, verify: bool = True) -> str:
         src = dst
     base = pmode.export_source(src, work)
     pp = pmode.PatchProject(new_name, str(src.resolve()), str(base.resolve()), src.stem)
+    gt_note = None
+    li = pp.actor("LevelInfo0")
+    if new_name.upper().startswith("CTF-") and li and not pmode.get_prop(li["text"], "DefaultGameType"):
+        # Without it, UnrealEd's Play Map (and 'open <map>' without ?game=) starts DeathMatch: no flags.
+        pp.props["LevelInfo0"] = {"DefaultGameType": "Class'Botpack.CTFGame'"}
+        gt_note = ("Set LevelInfo0.DefaultGameType=Botpack.CTFGame (the original had none, so Play Map "
+                   "started DeathMatch without flags).")
     if verify:
         pp.baseline = pmode.baseline(pp)
     STATE.update(doc=pp.overlay, name=new_name, patch=pp)
     save()
-    out = [get_map()]
+    out = [get_map()] + ([gt_note] if gt_note else [])
     if pp.baseline and not pp.baseline.get("survives_rebuild", pp.baseline["clean"]):
         out.append("WARNING: even an UNMODIFIED headless rebuild differs from the original (zones merge or many "
                    "actors change zone - see baseline), with every BSP setting tried. Edits can't be verified "
