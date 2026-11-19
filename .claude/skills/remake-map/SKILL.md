@@ -23,6 +23,8 @@ First run `review_map("<map>", rebuild_check=True)`. If the map survives a rebui
    - **symmetry** (type and centre, for `mirror_map`).
 2. `layout_image("<map>", "top")`, plus `"lower"` if `stacked_floor_share` > 0.1: the floor height maps. Regions of maps with few or leaking zones span several rooms; split them by eye using the image.
 3. `analyze_existing_map("<map>", detail=True)`: the original's gameplay numbers, which are the comparison baseline.
+4. **List every stacked level per area** (bridges, catwalks, balconies, upper doors): the "lower" floor image and a floor-level grid of the original (all standing levels per spot, not only the top two). **[community]** (CTF-Byproduct]I[ remake) Keep the in-base bridges: dropping them left one big open flag-room area, a recipe for easy mass defence. A level reached only by the original's lifts still counts; replace the lift, keep the level.
+5. **Map the original's textures by role**: tally its visible faces by surface (floor / wall / ceiling) and CSG type (room carves vs. added structures) and use the same texture for the same role - room walls, main floors, ledge and bridge tops, ceilings, structures, trim. **[community]** One default texture everywhere ("all the textures are out of place") is not the original's look.
 
 ## 2. Remake brief (agree it with the user)
 Write a short brief, one table row per area of the **red half** (the other half comes from the symmetry):

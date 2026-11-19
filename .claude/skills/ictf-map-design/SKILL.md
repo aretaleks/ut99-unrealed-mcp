@@ -65,6 +65,8 @@ Rules are tagged by where they come from:
   - `map_metrics` tests every pair of spots within 1536uu of the two flags; there must be **zero** with line of sight.
   - **[data]** Every pool map keeps sightlines of 3000uu or more below 1%.
 - **[community]** Flag rooms need many entrances. Otherwise a team that takes the lead can mass-defend too easily. Aim for 3 or more, and 4+ is better.
+- **[community]** (CTF-Byproduct]I[ remake) **No big open flag-room area.** One open space around the flag lets a few defenders cover every entrance at once (easy mass defence). Break it up with bridges, balconies or an upper deck crossing the base, and columns - the original's in-base bridges did this.
+- **[community]** (CTF-Byproduct]I[ remake) Bridges and balconies that look into the midfield must not reopen base-to-base sight: screen their open side with glass (a see-through blocker, `add_window` behind a glass prop) and hang cover (a gantry) above head height across the mid axis.
 
 **Layout structure** (from the review of the first generated map, CTF-Coldrush)
 - **[community]** Never build the map as one big open area with objects placed inside it. **Carve a network of distinct spaces into solid rock.** Each room has its own walls and ceiling, and rooms join through wide openings. "Open" means wide rooms and wide connections, not one hall.

@@ -1688,6 +1688,8 @@ def add_asset(source: str, asset: str, location: list[float], yaw: float = 0, te
     """Copy an asset listed by extract_assets(source) into the open map:
     * 'prefab:N' - its brushes with their original textures and texture alignment; the prefab's base centre lands
       on `location` (z = the floor it should stand on, or the wall height for wall-mounted signs), rotated by yaw.
+      Textures embedded in the source map (MyLevel - they exist only there) are replaced by `texture`, or by the
+      prefab's most used packaged texture; the result lists the substitutions.
     * 'deco:<Class>' - the decoration actor with its properties (mesh, skin, scale) at `location`, facing `yaw`.
     * 'surface:<Package.Texture>' - that texture on a flat panel: size=[width, height] (default: its typical size),
       centred on `location`, facing yaw (0 = facing +X); e.g. a neon sign or poster on a wall. Unlit / translucent /
@@ -1699,8 +1701,14 @@ def add_asset(source: str, asset: str, location: list[float], yaw: float = 0, te
         return a
     d = doc()
     if asset.startswith("prefab:"):
-        els = [d.add("brush", **params) for params in massets.place_prefab(a, asset, location, yaw)]
-        return _added(*els)
+        replaced: dict = {}
+        els = [d.add("brush", **params)
+               for params in massets.place_prefab(a, asset, location, yaw, fallback=texture, replaced=replaced)]
+        note = ""
+        if replaced:  # MyLevel textures of the source map don't exist in this map
+            note = " | textures embedded in the source map replaced: " + ", ".join(
+                f"{k} -> {v}" for k, v in replaced.items()) + " (pass texture= to choose)"
+        return _added(*els) + note
     if asset.startswith("deco:"):
         cls = asset[5:]
         g = next((x for x in a["decorations"] if x["class"] == cls), None)

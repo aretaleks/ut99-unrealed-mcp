@@ -170,14 +170,36 @@ def public(a: dict) -> dict:
     return out
 
 
-def place_prefab(a: dict, prefab_id: str, location, yaw: float = 0.0) -> list[dict]:
+def embedded(texture: str) -> bool:
+    """A texture stored inside the source map (MyLevel) has no package prefix once names are resolved: it does not
+    exist in any other map, so a copy of it would show the default texture."""
+    return bool(texture) and "." not in texture
+
+
+def place_prefab(a: dict, prefab_id: str, location, yaw: float = 0.0, fallback: str = "",
+                 replaced: dict | None = None) -> list[dict]:
     """Element params for copying a prefab: brushes become 'mesh' brushes with their polygons and texture mapping,
-    moved so the prefab's base centre lands on `location` and rotated by `yaw` degrees."""
+    moved so the prefab's base centre lands on `location` and rotated by `yaw` degrees.
+    Textures embedded in the source map (MyLevel, no package) are replaced by `fallback`, or else by the prefab's
+    most used packaged texture; `replaced` collects {embedded name: substitute}."""
     p = next((q for q in a["prefabs"] if q["id"] == prefab_id), None)
     if p is None:
         raise ValueError(f"unknown prefab {prefab_id}")
     doc = a["_doc"]
     by_name = {e.params.get("group"): e for e in doc.elements if e.kind == "brush"}
+    full = a.get("_full", {})
+
+    def resolve(t):
+        return full.get((t or "").lower(), t)
+
+    if not fallback:
+        counts: dict[str, int] = {}
+        for name in p["brushes"]:
+            for t in by_name[name].params.get("polytex", []):
+                r = resolve(t.get("texture"))
+                if r and not embedded(r):
+                    counts[r] = counts.get(r, 0) + 1
+        fallback = max(counts, key=counts.get) if counts else ""
     lo, hi = p["_lo"], p["_hi"]
     pivot = np.array([(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, lo[2]])
     c, s = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
@@ -191,7 +213,12 @@ def place_prefab(a: dict, prefab_id: str, location, yaw: float = 0.0) -> list[di
         polys = [[(R @ np.asarray(v, float)).tolist() for v in poly] for poly in e.params["polys"]]
         ptex = []
         for t in e.params.get("polytex", []):
-            ptex.append({"texture": a.get("_full", {}).get((t.get("texture") or "").lower(), t.get("texture")),
+            tex = resolve(t.get("texture"))
+            if embedded(tex) and fallback:
+                if replaced is not None:
+                    replaced[tex] = fallback
+                tex = fallback
+            ptex.append({"texture": tex,
                          "flags": int(t.get("flags", 0)) & SURFACE_FLAGS,
                          "origin": (R @ np.asarray(t["origin"], float)).tolist(),
                          "u": (R @ np.asarray(t["u"], float)).tolist(), "v": (R @ np.asarray(t["v"], float)).tolist(),

@@ -200,8 +200,11 @@ class PatchProject:
     # ---- composition
     def overlay_blocks(self, base_doc: MapDoc | None = None) -> tuple[list[str], list[str], list[str]]:
         """(brush blocks, portal blocks, other actor blocks) for the overlay elements, named Patch<Kind><id>."""
+        # every new brush takes its mapping from the original: untextured ones also take the texture, textured
+        # ones only align to original faces that use the same texture (Acrony remake: explicit textures with the
+        # generator's mapping left 55 seams against the author's faces)
         faces = _inherit_faces(base_doc or self.base_doc()) if any(
-            e.kind == "brush" and not e.params.get("texture") for e in self.overlay.elements) else []
+            e.kind == "brush" for e in self.overlay.elements) else []
         brushes, portals, others = [], [], []
         for e in self.overlay.elements:
             tmp = MapDoc("x", "", grid=0)
@@ -210,8 +213,8 @@ class PatchProject:
             if e.kind == "brush":
                 loc, polys = tmp.brush_polys(e)
                 csg = e.params.get("csg", "subtract")
-                if not e.params.get("texture") and faces:
-                    _inherit(polys, loc, csg, faces)
+                if faces:
+                    _inherit(polys, loc, csg, faces, keep_texture=bool(e.params.get("texture")))
                 from mapgen import CSG, CSG_FLAGS
                 for poly in polys:
                     poly.flags |= CSG_FLAGS.get(csg, 0)
@@ -317,8 +320,10 @@ def _inherit_faces(base_doc: MapDoc) -> list[dict]:
     return out
 
 
-def _inherit(polys, loc, csg: str, faces: list[dict]):
-    """Give each new polygon the texture + mapping of the best matching original face."""
+def _inherit(polys, loc, csg: str, faces: list[dict], keep_texture: bool = False):
+    """Give each new polygon the texture + mapping of the best matching original face.
+    keep_texture: the polygon's texture was chosen explicitly - keep it, and only take the mapping of a matching
+    original face with the same texture (or keep the generator mapping if there is none)."""
     loc = np.array(loc, float)
     for poly in polys:
         V = np.array(poly.verts, float) + loc
@@ -326,15 +331,23 @@ def _inherit(polys, loc, csg: str, faces: list[dict]):
         nv = -n if csg == "subtract" else n
         d = float(nv @ V[0])
         lo, hi = V.min(0), V.max(0)
+        own = (poly.texture or "").split(".")[-1].lower() if keep_texture else None
         best, bscore = None, None
         for f in faces:
             if float(f["n"] @ nv) < 0.999:
+                continue
+            if own is not None and f["texture"].split(".")[-1].lower() != own:
                 continue
             gap = np.maximum(0, np.maximum(f["lo"] - hi, lo - f["hi"])).max()
             score = gap + (0 if abs(f["d"] - d) < 0.5 else 2048 + abs(f["d"] - d))
             if bscore is None or score < bscore:
                 best, bscore = f, score
-        if best is None or bscore > 4096:
+        if own is not None:
+            # explicit texture: only continue a coplanar face close by (a mapping projected from a parallel
+            # face further away or from a slope comes out tilted / oddly scaled - Acrony remake platforms)
+            if best is None or bscore > 256:
+                continue  # generator mapping
+        elif best is None or bscore > 4096:
             # no parallel face nearby: same texture as the nearest face of the same kind, generator mapping
             kind = 1 if nv[2] > 0.7 else -1 if nv[2] < -0.7 else 0
             cands = [f for f in faces if (1 if f["n"][2] > 0.7 else -1 if f["n"][2] < -0.7 else 0) == kind]
@@ -342,11 +355,19 @@ def _inherit(polys, loc, csg: str, faces: list[dict]):
                 c = V.mean(0)
                 poly.texture = min(cands, key=lambda f: np.linalg.norm((f["lo"] + f["hi"]) / 2 - c))["texture"]
             continue
-        poly.texture = best["texture"]
         # same texel function on our plane: in-plane U/V of the source, origin chosen so the in-plane offset
         # matches the source's (the pan is copied verbatim, so the result doesn't depend on the pan sign)
         U, W = best["U"], best["V"]
         Up, Wp = U - (U @ nv) * nv, W - (W @ nv) * nv
+        if own is not None:
+            lu, lw = np.linalg.norm(Up), np.linalg.norm(Wp)
+            if lu < 1e-6 or lw < 1e-6 or abs(lu / lw - 1) > 0.05 or abs(Up @ Wp) / (lu * lw) > 0.05:
+                continue  # the source mapping would be stretched / skewed here: keep the generator mapping
+            if abs(np.log2(lu) - round(np.log2(lu))) > 0.02:
+                continue  # odd scale (e.g. 1.125): texels won't match the neighbours
+            if abs(nv[2]) < 0.3 and max(abs(Up[2]) / lu, abs(Wp[2]) / lw) < 0.95:
+                continue  # wall: the source mapping is rotated (e.g. a ramp side), keep it upright
+        poly.texture = best["texture"]
         # source texel on its plane:  u = P.U - O.U  ->  in-plane form P.Up + cu0, cu0 = -O.U + P0.(U - Up)
         P0 = best["O"] - (best["O"] @ best["n"] - best["d"]) * best["n"]  # a point on the source plane
         cu0 = -(best["O"] @ U) + P0 @ (U - Up)
