@@ -7,8 +7,10 @@ rotations are baked into vertices), which keeps the T3D simple and BSP-friendly.
 """
 from __future__ import annotations
 
+import copy
 import json
 import math
+import random
 from dataclasses import dataclass, field, asdict
 from typing import Any
 
@@ -221,6 +223,8 @@ class MapDoc:
         self.default_texture = ""
         self.bsp = {"mode": "good", "balance": 15, "portal_bias": 70}
         self.gametype = "ctf"
+        self.theme = ""  # texture roles for the detail tools (detail.THEMES); "" = guessed from the textures
+        self.theme_textures: dict[str, str] = {}  # per-role overrides
         self.elements: list[Element] = []
         self.next_id = 1
 
@@ -234,6 +238,8 @@ class MapDoc:
                 "default_texture": self.default_texture,
                 "bsp": self.bsp,
                 "gametype": self.gametype,
+                "theme": self.theme,
+                "theme_textures": self.theme_textures,
                 "next_id": self.next_id,
                 "elements": [asdict(e) for e in self.elements],
             },
@@ -247,6 +253,8 @@ class MapDoc:
         m.default_texture = d.get("default_texture", "")
         m.bsp = d.get("bsp", m.bsp)
         m.gametype = d.get("gametype", "dm")
+        m.theme = d.get("theme", "")
+        m.theme_textures = d.get("theme_textures", {})
         m.next_id = d["next_id"]
         m.elements = [Element(**e) for e in d["elements"]]
         return m
@@ -294,7 +302,8 @@ class MapDoc:
                 for poly, t in zip(polys, p["polytex"]):
                     poly.texture = t.get("texture") or ""
                     poly.flags |= int(t.get("flags", 0))
-                    poly.mapping = (tuple(t["origin"]), tuple(t["u"]), tuple(t["v"]), tuple(t.get("pan", [0, 0])))
+                    if "origin" in t:  # faces without a mapping keep the generator's alignment (light fixtures)
+                        poly.mapping = (tuple(t["origin"]), tuple(t["u"]), tuple(t["v"]), tuple(t.get("pan", [0, 0])))
         elif shape == "quad":
             polys = [Poly([tuple(v) for v in p["verts"]])]
         elif shape == "sheet":
@@ -305,6 +314,8 @@ class MapDoc:
         if yaw:
             for poly in polys:
                 poly.verts = [rot_z(v, yaw) for v in poly.verts]
+                if p.get("csg") == "semisolid" and shape == "box":  # turned crates: corners on whole units, UE1 loses
+                    poly.verts = [(round(v[0]), round(v[1]), v[2]) for v in poly.verts]  # faces of fractional ones
         tex = p.get("texture") or self.default_texture
         flags = p.get("poly_flags", 0)
         for poly in polys:
@@ -372,9 +383,30 @@ class MapDoc:
         return e.kind == "brush" and bool(e.params.get("poly_flags", 0) & PF_PORTAL)
 
     def ordered_brushes(self) -> list[Element]:
-        """CSG order: brushes in element order, zone portals always last (avoids most zone bleeding)."""
+        """CSG order: brushes in element order, then semisolid detail from big to small, then non-solid detail, zone portals
+        always last (avoids most zone bleeding). UnrealEd adds detail after all solids anyway, so this changes no geometry,
+        but it changes how the BSP is split: with small trims before the beams UE1 lost beam faces and built invisible solid."""
         b = [e for e in self.elements if e.kind == "brush"]
-        return [e for e in b if not self.is_portal(e)] + [e for e in b if self.is_portal(e)]
+        rank = {"semisolid": 1, "nonsolid": 2}
+
+        seed = int(self.bsp.get("detail_seed", 0))
+
+        def key(e):
+            if self.is_portal(e):
+                return 3, 0.0
+            r = rank.get(e.params.get("csg", ""), 0)
+            if r != 1:
+                return r, 0.0
+            # autofix rebuilt these next to a hole: first or last among the details, like re-adding them by hand
+            if e.id in self.bsp.get("late", ()):
+                return 1, math.inf
+            if e.id in self.bsp.get("early", ()):
+                return 1, -math.inf
+            V = [v for q in self.brush_polys(e)[1] for v in q.verts]
+            size = math.prod(max(v[k] for v in V) - min(v[k] for v in V) + 1 for k in range(3))
+            # bsp["detail_seed"] (autofix): other orders of similarly sized pieces, when this one builds badly
+            return 1, -size * (random.Random(f"{seed}-{e.id}").uniform(0.25, 1) if seed else 1)
+        return sorted(b, key=key)  # stable
 
     def to_t3d(self, include_level_info: bool = True, probes: list | None = None) -> str:
         out: list[str] = ["Begin Map"]
@@ -434,10 +466,38 @@ class MapDoc:
                 v = p["velocity"]
                 out += [f"Begin Actor Class=Kicker Name={name}",
                         f"     KickVelocity=(X={v[0]:.6f},Y={v[1]:.6f},Z={v[2]:.6f})",
-                        "     bKillVelocity=True",
+                        f"     bKillVelocity={not p.get('keep_speed')}",
                         f"     Location={ploc(p['location'])}",
                         "     CollisionRadius=40.000000", "     CollisionHeight=40.000000",
                         f'     Name="{name}"', "End Actor"]
+            elif e.kind == "mover":  # lift: a brush that moves between two key positions
+                name = nm("Mover")
+                sx, sy, sz = p["size"]
+                polys = shape_box(sx, sy, sz)
+                for poly in polys:
+                    poly.texture = p.get("texture") or self.default_texture
+                    if poly_normal(poly.verts)[2] > 0.7 and p.get("top_texture"):
+                        poly.texture = p["top_texture"]
+                if p.get("frame"):  # a frame in the side texture round the deck (Iztac, Nuance99): the top split into five faces
+                    f, x, y, z = p["frame"], sx / 2, sy / 2, sz / 2
+                    top = next(q for q in polys if poly_normal(q.verts)[2] > 0.7)
+                    side = next(q for q in polys if abs(poly_normal(q.verts)[2]) < 0.3).texture
+                    O, I = [(-x, -y), (x, -y), (x, y), (-x, y)], [(f - x, f - y), (x - f, f - y), (x - f, y - f), (f - x, y - f)]
+                    polys = [q for q in polys if q is not top]
+                    for vs, t in [(I, top.texture)] + [((O[k], O[k - 3], I[k - 3], I[k]), side) for k in range(4)]:
+                        vs = [(a, b, z) for a, b in vs]
+                        q = copy.deepcopy(top)
+                        q.verts, q.texture = vs if poly_normal(vs)[2] > 0 else vs[::-1], t
+                        polys.append(q)
+                body = self._brush_t3d(name, "MoverModel" + name[5:], None, 0, tuple(p["location"]), polys, p.get("group", ""))
+                snd = [f"     {k}Sound=Sound'{v}'" for k, v in (p.get("sounds") or {}).items()]
+                out += [f"Begin Actor Class=Mover Name={name}",
+                        "     MoverEncroachType=ME_IgnoreWhenEncroach",  # never stuck on a player
+                        "     MoverGlideType=MV_GlideByTime",
+                        f"     MoveTime={p.get('move_time', 0.6):.6f}", f"     StayOpenTime={p.get('stay_time', 1.0):.6f}",
+                        f"     KeyPos(1)=(Z={p['travel']:.6f})", f"     BasePos={ploc(p['location'])}",
+                        '     InitialState="StandOpenTimed"', "     bDynamicLightMover=True", f'     Tag="{p.get("tag") or name}"',
+                        *snd, *body[1:]]
             elif e.kind == "teleporter":
                 name = nm("Teleporter")
                 lines = [f"Begin Actor Class=Teleporter Name={name}"]
@@ -570,5 +630,7 @@ class MapDoc:
         ] + [t.get("texture") or "" for e in self.elements for t in (e.params.get("polytex") or [])]:
             if t and "." in t:
                 pk.add(t.split(".")[0])
+        pk |= {e.params["top_texture"].split(".")[0] for e in self.elements if e.kind == "mover" and e.params.get("top_texture")}
+        pk |= {v.split(".")[0] for e in self.elements if e.kind == "mover" for v in (e.params.get("sounds") or {}).values()}
         pk |= {e.params["package"] for e in self.elements if e.kind == "actor" and e.params.get("package")}
         return pk

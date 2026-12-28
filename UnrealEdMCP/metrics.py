@@ -65,8 +65,13 @@ class Walk:
         for e in doc.elements:  # movement actors placed by the generator
             if e.kind == "kicker":
                 v = e.params["velocity"]
-                acts.append({"class": "Kicker", "location": e.params["location"],
+                acts.append({"class": "Kicker", "location": e.params["location"], "keep": e.params.get("keep_speed", False),
                              "props": {"KickVelocity": f"(X={v[0]},Y={v[1]},Z={v[2]})"}})
+            elif e.kind == "mover":  # lifts made by add_lift
+                c, s = np.array(e.params["location"], float), np.array(e.params["size"], float) / 2
+                acts.append({"class": "Mover", "location": e.params["location"],
+                             "props": {"bbox": [(c - s).tolist(), (c + s).tolist()],
+                                       "keys": [[0.0, 0.0, 0.0], [0.0, 0.0, float(e.params["travel"])]]}})
             elif e.kind == "teleporter":
                 acts.append({"class": "Teleporter", "location": e.params["location"],
                              "props": {"Tag": e.params.get("tag", ""), "URL": e.params.get("url", "")}})
@@ -89,7 +94,8 @@ class Walk:
             cls, pr = a["class"], a.get("props", {})
             if cls == "Kicker" and pr.get("KickVelocity"):
                 src = self.nearest(a["location"])
-                targets = self._kick_targets(np.array(a["location"], float), np.array(_vec3(pr["KickVelocity"])), src)
+                targets = self._kick_targets(np.array(a["location"], float), np.array(_vec3(pr["KickVelocity"])), src,
+                                             steer=400.0 if a.get("keep") else 160.0)  # keep: the player is still running
                 if src and targets:
                     for t, cost in targets.items():
                         self.extra.setdefault(src, []).append((t, cost))

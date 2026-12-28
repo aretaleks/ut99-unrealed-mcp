@@ -33,24 +33,32 @@ Arguments: `$ARGUMENTS`. The first word is the map name (prefix `CTF-` if missin
   - vistas: `add_window`;
   - sky: `add_skybox`;
   - entrance frames in the map's style: `add_door_frame` (chamfer / round arch for ancient themes, square trim for tech);
+  - room shapes, varied: uneven `corners`, `add_alcove`, then `shape_walls` (another pattern per room);
+  - room dressing for every room, varied and in the map's own style: `dress_room`, plus 3–5 of the theme's details (pipes, ribs, grates, glass, reliefs, torches, broken bricks, low platforms);
+  - verticality: `add_bridge` with `add_lift` or `add_kicker`;
+  - team-coloured bases, always: `tint_base(0)` and `dress_room(team=0)` before mirroring;
   - crates, boxes, bricks: `add_stack` piles of 1–3, shifted and turned to look hand-placed;
+  - other cover: `add_prop`, a different kind per room (at most two stacks per half), some of it in corners;
+  - pick a wall material per area before carving, so rooms can be told apart;
   - boost spots: ledges and shortcuts reachable only with a teammate's boost. Ask the user for the boost height if it matters.
 
 ## 2. Build
 Follow "Building a map with the unrealed MCP" in the design skill:
 1. `new_map`.
-2. The red half (flag, 9–10 forward spawns, zones with portals, lights).
-3. The shared mid.
+2. The red half (flag, 9–10 forward spawns, zones with portals, lights), then its dressing and red tint.
+3. The shared mid, dressed as well.
 4. `mirror_map`, then `orient_spawns()`.
 5. `preview` and `analyze_map`.
 6. `build_map`.
-7. `map_metrics`.
+7. `render_view()`: look at the built map, compare with a reference map, improve bare rooms, rebuild.
+8. `map_metrics`.
 
 Fix every FAIL, and WARNs where reasonable, then rebuild. The `build_map` report includes a texture summary, which must show 0 seams and 0 corner steps for the generated geometry (problems inside copied `add_asset` prefabs are listed separately under `from_copied_assets`).
 
 ## 3. Report
 - The file: `Maps\<name>.unr`.
 - The brief as interpreted, including defaults you chose.
+- One or two `render_view` pictures and the look checks from the build report.
 - A top `preview`, and `layout_image()` of the new map, next to the reference's if one was given.
 - `map_metrics`: pass/warn/fail, plus the key numbers against the targets (flag distance, routes, spawns, sightlines).
 - Applied auto-fixes, anything left as WARN and why.

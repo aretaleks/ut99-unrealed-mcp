@@ -16,11 +16,14 @@ Guidance for Claude Code sessions in this repository: an MCP server (`unrealed`)
   | `metrics.py` + `rules.py` | Gameplay measurements and PASS/WARN/FAIL checks |
   | `texalign.py` / `texpkg.py` | Texture alignment, texture sizes from packages |
   | `unrbsp.py` | World BSP of a built `.unr`: point tests, ramp/step traces after builds |
+  | `tight.py` | Narrow gaps and sharp corners of a built `.unr` |
   | `patch.py` | Editing existing maps |
   | `review.py` | Audit of existing maps |
   | `layout.py` | Layout spec and floor images |
   | `assets.py` | Reusable props of existing maps |
   | `flair.py` | Detail geometry: entrance frames, stacked props |
+  | `detail.py` | Room dressing (trims, ceilings, fixtures, pipes, ribs, reliefs, bridges), wall shapes (bays, niches, alcoves), style rules and team colours |
+  | `render3d.py` | Textured pictures of a built `.unr`, look measurements |
   | `t3dimport.py` | T3D importer |
   | `ucc.py` | Headless UCC |
 - Skills: `ictf-map-design` holds the design rules; `new-map`, `review-map`, `fix-map`, `edit-map` and `remake-map` are the commands.
@@ -58,11 +61,13 @@ The user (an experienced iCTF player) plays generated maps and reports what's wr
 - **Pool maps for calibration:** the competitive versions live in the play install's `Cache/` (`cache.ini` maps GUID `.uxx` files to names). Copy them as `<Name>.unr` to a work folder and export each with `System/UCC.exe batchexport <map.unr> Level t3d <dir>/<Name>`. Exported brush models reference `Model'<Package>.ModelN'`, so rewrite those to `MyLevel.` before re-importing.
 - **UE1 facts learned the hard way** (details in GUIDE §11):
   - per-step stair carves and risers coplanar with a carve lose polygons;
+  - no closed non-solid brushes near semisolids: the BSP rebuild turns open space into invisible solid;
   - polygons hold at most 16 vertices;
   - `MAP IMPORTADD` doesn't zone actors;
   - load the original map before `MAP IMPORT` to keep its embedded objects;
   - texture vectors transform with the inverse transpose;
   - UE1 is left-handed (unmirrored when U × V points along the visible normal);
   - FlagBase stands at floor + 64;
+  - a zone portal in the plane of a visible face (stair riser) can make it black in the game; the polygon is still in the BSP, so BSP checks and `render3d` show it as fine;
   - a semisolid fake ramp over semisolid steps vanishes from the BSP: steps under it must be solid adds (Duku). To see what the engine really built, trace the BSP with `unrbsp.py`.
-- **Checking a fix visually:** UCC can't render, so ask the user to look in-game or in UnrealEd at specific coordinates when a fix is visual (textures, missing polygons). The sky only renders in-game: UnrealEd's 3D view draws sky faces with their own texture, so ask which one a screenshot is from.
+- **Checking a fix visually:** `render3d.view` / the `render_view` tool draws a built map with textures (no shadows, meshes, movers or sky), good enough for missing polygons, alignment and the general look. For the rest, ask the user to look in-game or in UnrealEd at specific coordinates when a fix is visual (textures, missing polygons). The sky only renders in-game: UnrealEd's 3D view draws sky faces with their own texture, so ask which one a screenshot is from.

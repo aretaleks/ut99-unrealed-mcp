@@ -39,6 +39,8 @@ Rules are tagged by where they come from:
 - **[community]** **Raised walkways must be climbable from both ends.** A path you can only get onto from one end forces everyone coming from the other side into a detour. Add stairs, a ramp or a kicker at both ends, or every ~768uu along a long side. `map_metrics` lists one-end platforms with their element ids.
 - **[community]** **Stairs must not be cut off.** Use `add_stairs(mode="subtract")` for stairwells: it carves one tunnel with a flat ceiling and puts solid steps in it. Don't build stairs from per-step carves: they leave jagged ceilings, and the flight disappears where it starts in an already open room.
 - **[community]** **No knife edges.** A door or corridor cut into a chamfered or rounded corner leaves a wall wedge that tapers to an edge.
+- **[community]** (CTF-Voltaic-v2) **Leave routes open and wide.** Don't close a gap between a column and a wall with a low wall. Keep 320+ in front of every doorway and 320+ on each side of a free-standing pillar. If a room is under ~900 wide, leave the pillar out.
+- **[community]** (CTF-Voltaic-v2) **No sharp wedges.** Don't let a corridor meet a room next to a large chamfer: keep the door off the chamfer or make the chamfer smaller.
   - Keep doors on the straight part of a wall (at least `corner_size` away from the corner).
   - Cut them square to the wall.
   - Or extend the carve over the whole corner.
@@ -48,6 +50,8 @@ Rules are tagged by where they come from:
 - **[community]** (CTF-Lowtown) **No big empty rooms and no placeholder cubes.**
   - A huge room, or a tall one, with a lone plain box in the middle plays and looks empty. Split it into rooms, lower the ceiling, add levels, pillars and cover clusters.
   - Shape cover: chamfer it, stack it with `add_stack` (shifted and turned, not centred), vary the heights, or use props (`add_asset`).
+  - **[community]** (CTF-Cenote) **Don't put the same pile of blocks in every room.** Use `add_prop`: another kind per room (rubble, ruined wall, broken column, sarcophagus, altar, obelisk, urns; drums, tank, generator, console, barrier), different block counts, and some of it heaped in a corner instead of standing in the middle. `add_stack` at most twice per half.
+  - **[community]** (CTF-Cenote-v2) **Keep props out of running lanes.** Nothing in front of or between doorways: use a corner no route cuts across, or the wall beside a pillar. `add_prop` refuses the 192uu in front of an opening. Jars are liked: `urns` (solid) in corners, `vases` (breakable, as on Iztac) on shelves and ledges.
   - **[data]** Plain lone boxes: 0 in 17 of 18 pool maps.
   - Sludgeline's mid (no extra verticality, enough in it) worked; Lowtown's 1536×1408×768 room with one cube didn't.
 - **[community]** (CTF-Derelict) **No missing polygons.** A visible face of a solid brush lying in the same plane as a carve's face (e.g. a stair riser flush with the stairwell's open end) can lose its polygon: a black strip. Probe verification can't see this, so `build_map` lists "Coplanar faces": offset one of the brushes by at least 16uu, or extend the carve past it. `add_stairs` avoids it by itself.
@@ -90,6 +94,10 @@ Rules are tagged by where they come from:
   - **[data]** A single ramp in the pool usually climbs about 128uu (90th percentile 192, max 256–384). `add_ramp(route="main")` and `add_stairs` reject one incline over 192uu.
 - **[community]** Elevation doesn't have to come from ramps. **Bouncers and portals** reach elevated paths quickly, as on Duku and Nuance99.
   - `add_kicker(x, y, floor_z, target)` makes a jump pad: the launch velocity is solved for UT gravity, so players land on `target`.
+  - **[community]** (CTF-Voltaic) **A bouncer must be fast.** A slow, high arc makes the player an easy target. A pad that sets the speed throws at 450+ uu/s sideways with a low `apex` (32–64), so it stands about 450+ from its target for a rise of 192. Or use `keep_speed=True`, which only adds height. **[data]** Most pool kickers do that (Duku, Nuance99, Sprinta). Put the pad beside the running line with a wall behind it and no cover within 144, and aim it where the player goes on, for example into an upper passage.
+  - **[community]** (CTF-Voltaic-v2) **Never two bouncers side by side.** Use one `keep_speed=True` pad between the ledges, so players choose the direction themselves (Duku).
+  - **[community]** (CTF-Voltaic-v2) **One lift per purpose.** Two lifts to the same ledge look cluttered. Lifts may stand close when they do different jobs: Nuance99's centre lifts are for lift jumps to a much higher level (`add_lift(jump_to=...)`).
+  - **[community]** **A lift must look like a lift** (Nuance99, Iztac, Acrony): a framed platform in its own texture, raised a little. **[data]** Nearly all of theirs are tucked into a corner, bay or shaft, 8–24 from the walls on two or three sides.
   - **[community]** **A bouncer must look like a bouncer.** A square block reads as cover or a step, not a jump pad. **[data]** None of the 197 kickers on 21 community maps sits on a block. Pads are thin (4–8uu; pedestals up to 29), round, octagonal or framed, 96–160 wide, with a glowing (unlit), marked or team-coloured centre and usually a coloured light just above. `add_kicker(pad=...)` builds these designs:
     - `"ring"` (default; Duku, Entropic): an octagon plate with a recessed glowing centre;
     - `"disc"` (Inca, Spirit, Sprinta): a thin round glowing disc;
@@ -144,6 +152,30 @@ Rules are tagged by where they come from:
   - Frames narrow the opening by 2 × thickness. Keep main-route openings at least 192 wide and 160 high clear (the tool reports the clear size). Keep `depth` (how far it stands out) at 16 or less, so players strafing along the wall don't snag.
   - Doorways between two rooms: leave a solid wall between the rooms and let the frame carve the hole (`carve=True`). A corridor mouth already carved: `carve=False` with the corridor's width and height, `protrude` toward the room.
   - Add frames after the rooms: a later carve cuts the parts that stand out.
+- **[community]** **Dress every room; bare boxes look bland and artificial** (user, on the generated maps). What makes the liked maps look good is built structure, not more props. Do this after all carves, frames, stairs and platforms.
+  - `dress_room(ids, walls, ceiling, fixtures)` adds layered walls, a structured ceiling and lights with a visible source. **[data]** Every pool map has more relief than every generated map had (0.059+ against 0.051 at most).
+  - **Vary it per room**: another ceiling (`beams`, `grid`, `coffers`, `truss`), other wall parts, other fixtures. The flag room and mid get the richest treatment; leave some side rooms calm. The same dressing everywhere looks generated again.
+  - **[community]** **Shape the walls first** (user: rooms feel generic). A room must not be one rectangle with four equal chamfers and flat walls. **[data]** In the pool, 0.36–0.76 of the wall pieces are set back from a neighbour (generated: 0.16–0.49), usually 32–64 deep and 64–160 wide.
+    - `add_room(corners={"ne": 256, "sw": 64, "se": 0})`: uneven corners. Join two or three carves for L- and T-shaped rooms.
+    - `add_alcove` for a half-octagon, round or box bay: a flag stand, window, kicker or stair foot. Mouth at least 1.5 × the depth.
+    - `shape_walls(ids, pattern)` after doors, stairs and platforms, **before** `dress_room`: another pattern in every room, and leave some walls flat.
+    - `dress_room(walls=[... "batter" | "corbel" | "cant"])`: leaning base, stepped or sloped wall top.
+  - **[community]** **Detail follows the map's style** (user). Industrial and tech: metal beams, pipes, electronics, vents, synthetic light. Temple and castle: torches, braziers, heavy blocks, carved stone, timber, stained glass. Set the theme in `new_map`; the tools then refuse what doesn't fit. `add_wall_panel` has the fitting panels for each style.
+  - **[community]** (CTF-Cenote) **Give every area its own wall material**, so players know where they are: plaster, red brick, mossy rock, teal brick, sandstone. Three different bricks of the same yellow-grey don't count. Give stair tunnels the walls of the room they belong to (`add_stairs(wall_texture=...)`).
+  - **[community]** (CTF-Cenote) **Tiny repeating, mesh-like textures are hard on the eyes.** Fine on trims and small landmarks, not on walls, columns and floors. **[data]** High-contrast textures that repeat every 128 px or less fill 0–23% of the view on the pool (median 2%); Cenote had 37%. Large surfaces: calm or 256 px textures. CTF-Anfractuous is the reference (`NaliCast.Wall.CasFLOR`, `NaliCast.Floor.nCob4`).
+  - **[community]** (CTF-Cenote) **Team colour belongs on the walls too, not only in the light.** Pass `team=0` to `shape_walls` (coloured bay backs), `dress_room` (belt, emblems) and `add_wall_panel` in the base. Never use a red or blue picture that has no counterpart: it stays red in the blue base. `mirror_map` warns about those.
+  - Pick 3–5 of these per map, to fit the theme:
+    - `add_pipe` near ceilings, from wall to wall (Closer);
+    - `add_ribs` in passages (Anvil);
+    - `add_bridge` plus `add_lift` or `add_kicker` for a readable high route (Acrony, Nuance99). Each must lead somewhere useful;
+    - `add_grate_floor`, and `add_window(glass=True, frame=16)` between rooms (Anvil);
+    - `add_low_platform` for small height changes that never get in the way (Anvil);
+    - ancient maps: `fixtures="torch"`, `add_broken_bricks` (2–4 per base), one `add_relief` such as `skull` or `fangs` on a central pillar or over the flag (Iztac);
+    - tech maps: `fixtures="diamond"` or `"strip"`, glowing `add_relief` (Nuance99).
+  - Set the theme's texture roles first: `new_map(theme="tech" | "industrial" | "ancient")`, single roles with `set_map_info(theme_textures={...})`.
+- **[community]** **Team-coloured bases.** The blue base has slightly blue light and some blue textures, the red base the same in red; players see at a glance whose base they are in. **[data]** 16 of 18 pool maps do this in light or textures; 9 of 10 generated maps didn't.
+  - Before `mirror_map`: `tint_base(0)`, `dress_room([flag room, rooms next to it], team=0)`, and `add_team_emblem` at the base entrances. `mirror_map` swaps lights, ambience and textures to blue.
+  - Keep it slight (`saturation` 120–170) and let mid stay neutral.
 - **[community]** **Hand-placed props, not generated ones.** Stacks don't always have two levels, and a top box doesn't sit exactly centred and square on the one below (Klondike's middle crates, Rune's bricks, CTF-November's boxes).
   - `add_stack(center, floor_z, count, size | sizes, max_offset, max_rotation, seed)` piles 1–5 boxes. Each rests fully on the one below, shifted and turned a little.
   - Vary the piles. Mix 1, 2 and 3 high, same-size boxes and big-under-small, and different seeds. A cluster is a few stacks and singles side by side.
@@ -214,7 +246,8 @@ feel narrow in InstaGib.
    - `add_flag(team=0, ...)`;
    - 9–10 red spawns: forward, outside the flag room, out of the flag's line of sight, and spread across 3 or more areas;
    - lights, and zones with portals: name the zones for stats ("Red Flag Room", "Red Base", "Mid") and seal each zone with portals (`add_corridor(portal=True)` or `add_zone_portal`).
-3. Build the shared midfield centred on the mirror plane. Elements sitting on the plane aren't duplicated.
+   - last, the look: `dress_room` per room, ribs, pipes and landmarks, then `tint_base(0)` (see "Visual variety and shape").
+3. Build the shared midfield centred on the mirror plane, and dress it too. Elements sitting on the plane aren't duplicated.
 4. Run `mirror_map("mirror_x", center=[0,0,0])`. This swaps flags, spawn teams and Red/Blue zone names. Use `rotate180` if the layout should be point-symmetric.
    Then run `orient_spawns()`, so every spawn looks along an attacking path and none faces a wall.
    Mirror once. Pieces centred on the plane (mid rooms, kiosks, kickers, the mid zone) and copies that already exist are skipped. Add props with **text** (signs, scrolling panels) per side *after* mirroring, so they read correctly on both sides; text-free props (windows, barrels, lamps) can be mirrored with `mirror_map(ids=[...])`.
@@ -224,6 +257,7 @@ feel narrow in InstaGib.
 6. `build_map`: verifies against the engine and auto-fixes zone bleeding and BSP errors. Tell the user about any fixes it applied.
    Its report includes a texture summary. A generated map must have **0 seams and 0 corner steps**; if not, run `check_textures` for locations and element ids.
    Problems inside prefabs copied with `add_asset` keep the source author's alignment; they are listed separately (`from_copied_assets`) and don't count against the target.
+   **Look at it:** `render_view()` (contact sheet), then single views of the flag room, mid and a side room, next to the same kind of view of a reference map (`path=...`). Fix bare or repetitive rooms and the look checks that warn.
 7. `map_metrics(detail=True)`: fix every FAIL and as many WARNs as reasonable, then rebuild and re-check.
 
 **How to fix each check:**
@@ -234,6 +268,14 @@ feel narrow in InstaGib.
 | Spawns facing a wall / looking back / no attacking path in view | `orient_spawns()` |
 | Spawn clusters (3+ in one view) | Move spawns apart or around corners; keep at most one team-mate spawn in view. |
 | Plain placeholder blocks | Chamfer them, replace them with `add_stack` piles (offset, turned, 1–3 high), vary heights, build from several pieces, or use a prop. |
+| Same cover in every room | Replace `add_stack` piles with different `add_prop` kinds; move some into corners. |
+| Slow kicker / misses its target / cover crowds it (lint) | Move the pad further from its target, lower `apex`, or `keep_speed=True`; aim past walls and beams; clear 144 round it. |
+| Doubled lift or kicker / invisible lift (lint) | Keep one per purpose, or one `keep_speed` pad between two ledges; rebuild the lift with `add_lift` in a corner or bay. |
+| Cramped opening / closed route (lint) | Move the wall or deck 320+ from the door; remove the low wall. Check afterwards that no base-to-base sightline opened. |
+| Sharp corner / narrow gap (build report) | Smaller chamfer or shifted door; widen the gap to 256+ or close it. |
+| Solid carved away (lint) | A later carve removed it: build decks and pillars after the room they stand in, or `reorder_elements`. |
+| Rooms look alike / textures hard on the eyes | One wall material per area; 256 px or low-contrast textures on large surfaces. |
+| Enemy colours in a base | `add_wall_panel(kind='stained_glass', team=0)` or a texture with a red / blue pair; one-colour pictures only in the middle. |
 | Big empty rooms | Split the room, lower the ceiling, add a level, pillars or 3+ cover pieces covering ≥ 8% of the floor. |
 | Knife edges between carves | Move the door onto the straight wall span, or widen the carve so it removes the whole wedge. |
 | Raised walkway climbable from one end | Add stairs, a ramp or a kicker at the other end (or mid-way along a long side). |
@@ -254,6 +296,13 @@ feel narrow in InstaGib.
 | Not enough light | Add lights until there are ≥ 12 per M uu² of floor, evenly, including corridors and ramps. |
 | Texture seams or corner steps (`check_textures`) | Usually a manual `tex_scale` that isn't a power of two, or mixed scales on touching faces. Use 0.5, 1, 2 or 4, the same value for neighbours. |
 | Fake-stairs ramp missing from the built BSP / stair step is a hole (build problems) | Make the steps under the ramp `csg="add"` (`update_element`, or rebuild the flight with `add_stairs`) and build again. |
+| Look: relief too low, ceilings flat, few textures | `dress_room` with different ceilings and wall parts per room, `add_ribs`, `add_pipe`, door frames. |
+| Look: walls flat, no bays and jogs | `shape_walls` with different patterns, `add_alcove`, uneven `corners`, `batter` / `corbel` / `cant`. |
+| Invisible solid (build problems) | A closed `nonsolid` brush near semisolid detail: make it semisolid, or an actor. |
+| Look: bases carry no team colour | `tint_base(team)`, `dress_room(team=…)`, `add_team_emblem`. |
+| Hole in the built BSP (build problems) | `build_map` first rebuilds the detail there last or first. If the hole stays, move or remove the brush the message names, or put its corners on a 4–8uu grid. |
+| Zone portal in the plane of a visible face (build problems) | `build_map` moves it when it can. Otherwise put the portal in the middle of the opening, away from steps and walls. |
+| Prop in the way (lint) | Move it to a corner no route crosses, or beside the door. |
 | Sky room too tall (lint) | Remove the old skybox brush and sky zone, then `add_skybox` again. |
 | Hiding pockets near the flags | Remove houses and enterable boxes; give side rooms two or more exits, or open them into the main route. |
 

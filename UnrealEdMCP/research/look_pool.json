@@ -1,0 +1,938 @@
+{
+ "pool": {
+  "CTF-Achromatic-RE4": {
+   "views": 55,
+   "textures_per_view": 6.5,
+   "relief": 0.064,
+   "blank": 0.29,
+   "harsh": 0.13,
+   "ceiling_flat": 0.65,
+   "ceiling_textures": 3.0,
+   "views_with_light_fixture": 0.4,
+   "lights_with_fixture": 0.65,
+   "coloured_lights": 0.79,
+   "walls": {
+    "spots": 24,
+    "flat_run": 178,
+    "long_flat": 0.05,
+    "breaks": 11.2,
+    "profile": 0.14,
+    "angled": 0.33,
+    "room_sides": 20.0,
+    "offset": 0.7
+   },
+   "team_colours": {
+    "light": 0.21,
+    "textures": 0.044,
+    "enemy_colours": {
+     "CTF-Achromatic-RE4.Wall.Wall-pnl051 at the red flag": [
+      0,
+      3531,
+      0
+     ]
+    }
+   }
+  },
+  "CTF-Acrony-RE2": {
+   "views": 65,
+   "textures_per_view": 5.0,
+   "relief": 0.1,
+   "blank": 0.22,
+   "harsh": 0.23,
+   "ceiling_flat": 0.36,
+   "ceiling_textures": 3.3,
+   "views_with_light_fixture": 0.0,
+   "lights_with_fixture": 0.0,
+   "coloured_lights": 0.94,
+   "walls": {
+    "spots": 24,
+    "flat_run": 146,
+    "long_flat": 0.11,
+    "breaks": 11.1,
+    "profile": 0.41,
+    "angled": 0.26,
+    "room_sides": 31.0,
+    "offset": 0.68
+   },
+   "team_colours": {
+    "light": 0.56,
+    "textures": 0.0,
+    "enemy_colours": {}
+   }
+  },
+  "CTF-Anfractuous-PG1": {
+   "views": 48,
+   "textures_per_view": 7.0,
+   "relief": 0.106,
+   "blank": 0.26,
+   "harsh": 0.01,
+   "ceiling_flat": 0.68,
+   "ceiling_textures": 2.4,
+   "views_with_light_fixture": 0.23,
+   "lights_with_fixture": 0.07,
+   "coloured_lights": 0.93,
+   "walls": {
+    "spots": 24,
+    "flat_run": 205,
+    "long_flat": 0.16,
+    "breaks": 9.9,
+    "profile": 0.11,
+    "angled": 0.25,
+    "room_sides": 21.0,
+    "offset": 0.64
+   },
+   "team_colours": {
+    "light": 0.83,
+    "textures": 0.006,
+    "enemy_colours": {
+     "CTF-Anfractuous-PG1.Imp.BlueSky at the red flag": [
+      -2664,
+      -346,
+      624
+     ]
+    }
+   }
+  },
+  "CTF-BrokenLimits-PG1-SA": {
+   "views": 48,
+   "textures_per_view": 6.9,
+   "relief": 0.07,
+   "blank": 0.26,
+   "harsh": 0.07,
+   "ceiling_flat": 0.72,
+   "ceiling_textures": 2.0,
+   "views_with_light_fixture": 0.0,
+   "lights_with_fixture": 0.0,
+   "coloured_lights": 0.6,
+   "walls": {
+    "spots": 24,
+    "flat_run": 145,
+    "long_flat": 0.09,
+    "breaks": 10.2,
+    "profile": 0.08,
+    "angled": 0.42,
+    "room_sides": 22.0,
+    "offset": 0.6
+   },
+   "team_colours": {
+    "light": 0.44,
+    "textures": 0.036,
+    "enemy_colours": {}
+   }
+  },
+  "CTF-Command-S6-5": {
+   "views": 57,
+   "textures_per_view": 6.7,
+   "relief": 0.094,
+   "blank": 0.2,
+   "harsh": 0.01,
+   "ceiling_flat": 0.38,
+   "ceiling_textures": 4.0,
+   "views_with_light_fixture": 0.14,
+   "lights_with_fixture": 0.24,
+   "coloured_lights": 0.89,
+   "walls": {
+    "spots": 24,
+    "flat_run": 205,
+    "long_flat": 0.14,
+    "breaks": 9.6,
+    "profile": 0.4,
+    "angled": 0.4,
+    "room_sides": 28.5,
+    "offset": 0.6
+   },
+   "team_colours": {
+    "light": 0.12,
+    "textures": 0.017,
+    "enemy_colours": {}
+   }
+  },
+  "CTF-Duku-PG1": {
+   "views": 54,
+   "textures_per_view": 4.2,
+   "relief": 0.058,
+   "blank": 0.34,
+   "harsh": 0.05,
+   "ceiling_flat": 0.79,
+   "ceiling_textures": 1.2,
+   "views_with_light_fixture": 0.0,
+   "lights_with_fixture": 0.0,
+   "coloured_lights": 1.0,
+   "walls": {
+    "spots": 24,
+    "flat_run": 186,
+    "long_flat": 0.18,
+    "breaks": 8.1,
+    "profile": 0.09,
+    "angled": 0.59,
+    "room_sides": 21.0,
+    "offset": 0.49
+   },
+   "team_colours": {
+    "light": 1.16,
+    "textures": -0.002,
+    "enemy_colours": {}
+   }
+  },
+  "CTF-Entropic-RE5": {
+   "views": 59,
+   "textures_per_view": 5.4,
+   "relief": 0.077,
+   "blank": 0.27,
+   "harsh": 0.0,
+   "ceiling_flat": 0.48,
+   "ceiling_textures": 2.7,
+   "views_with_light_fixture": 0.05,
+   "lights_with_fixture": 0.01,
+   "coloured_lights": 0.94,
+   "walls": {
+    "spots": 24,
+    "flat_run": 331,
+    "long_flat": 0.28,
+    "breaks": 6.9,
+    "profile": 0.1,
+    "angled": 0.25,
+    "room_sides": 17.5,
+    "offset": 0.49
+   },
+   "team_colours": {
+    "light": 0.0,
+    "textures": 0.028,
+    "enemy_colours": {}
+   }
+  },
+  "CTF-Grudge-RE1": {
+   "views": 59,
+   "textures_per_view": 5.8,
+   "relief": 0.12,
+   "blank": 0.22,
+   "harsh": 0.01,
+   "ceiling_flat": 0.55,
+   "ceiling_textures": 2.8,
+   "views_with_light_fixture": 0.0,
+   "lights_with_fixture": 0.0,
+   "coloured_lights": 0.94,
+   "walls": {
+    "spots": 24,
+    "flat_run": 177,
+    "long_flat": 0.14,
+    "breaks": 10.6,
+    "profile": 0.29,
+    "angled": 0.24,
+    "room_sides": 23.5,
+    "offset": 0.76
+   },
+   "team_colours": {
+    "light": 0.4,
+    "textures": 0.007,
+    "enemy_colours": {}
+   }
+  },
+  "CTF-Iztac-PG2": {
+   "views": 55,
+   "textures_per_view": 5.4,
+   "relief": 0.113,
+   "blank": 0.31,
+   "harsh": 0.01,
+   "ceiling_flat": 0.41,
+   "ceiling_textures": 2.7,
+   "views_with_light_fixture": 0.0,
+   "lights_with_fixture": 0.49,
+   "coloured_lights": 0.93,
+   "walls": {
+    "spots": 24,
+    "flat_run": 143,
+    "long_flat": 0.06,
+    "breaks": 13.1,
+    "profile": 0.11,
+    "angled": 0.5,
+    "room_sides": 28.0,
+    "offset": 0.72
+   },
+   "team_colours": {
+    "light": 0.52,
+    "textures": 0.006,
+    "enemy_colours": {}
+   }
+  },
+  "CTF-Klondike-PG1": {
+   "views": 56,
+   "textures_per_view": 7.2,
+   "relief": 0.083,
+   "blank": 0.27,
+   "harsh": 0.17,
+   "ceiling_flat": 0.59,
+   "ceiling_textures": 3.1,
+   "views_with_light_fixture": 0.0,
+   "lights_with_fixture": 0.0,
+   "coloured_lights": 1.0,
+   "walls": {
+    "spots": 24,
+    "flat_run": 413,
+    "long_flat": 0.28,
+    "breaks": 5.0,
+    "profile": 0.14,
+    "angled": 0.07,
+    "room_sides": 11.0,
+    "offset": 0.36
+   },
+   "team_colours": {
+    "light": 0.49,
+    "textures": 0.072,
+    "enemy_colours": {
+     "CTF-Klondike-PG1.houratroposicystuffb07 at the red flag": [
+      -256,
+      2406,
+      192
+     ],
+     "genfluid.Water.GWater2 at the red flag": [
+      0,
+      1856,
+      -1024
+     ]
+    }
+   }
+  },
+  "CTF-Mesmerize-PG1-SA": {
+   "views": 66,
+   "textures_per_view": 6.3,
+   "relief": 0.086,
+   "blank": 0.32,
+   "harsh": 0.01,
+   "ceiling_flat": 0.55,
+   "ceiling_textures": 3.1,
+   "views_with_light_fixture": 0.0,
+   "lights_with_fixture": 0.0,
+   "coloured_lights": 0.89,
+   "walls": {
+    "spots": 24,
+    "flat_run": 202,
+    "long_flat": 0.21,
+    "breaks": 9.7,
+    "profile": 0.3,
+    "angled": 0.32,
+    "room_sides": 22.0,
+    "offset": 0.61
+   },
+   "team_colours": {
+    "light": 0.73,
+    "textures": 0.01,
+    "enemy_colours": {}
+   }
+  },
+  "CTF-Nuance99-PG1-SA": {
+   "views": 47,
+   "textures_per_view": 6.1,
+   "relief": 0.093,
+   "blank": 0.26,
+   "harsh": 0.01,
+   "ceiling_flat": 0.61,
+   "ceiling_textures": 2.1,
+   "views_with_light_fixture": 0.11,
+   "lights_with_fixture": 0.3,
+   "coloured_lights": 0.97,
+   "walls": {
+    "spots": 24,
+    "flat_run": 360,
+    "long_flat": 0.35,
+    "breaks": 6.7,
+    "profile": 0.33,
+    "angled": 0.24,
+    "room_sides": 18.0,
+    "offset": 0.66
+   },
+   "team_colours": {
+    "light": 0.03,
+    "textures": 0.007,
+    "enemy_colours": {}
+   }
+  },
+  "CTF-Overflow-PG1": {
+   "views": 54,
+   "textures_per_view": 6.2,
+   "relief": 0.078,
+   "blank": 0.27,
+   "harsh": 0.03,
+   "ceiling_flat": 0.56,
+   "ceiling_textures": 2.6,
+   "views_with_light_fixture": 0.0,
+   "lights_with_fixture": 0.06,
+   "coloured_lights": 0.95,
+   "walls": {
+    "spots": 24,
+    "flat_run": 222,
+    "long_flat": 0.13,
+    "breaks": 8.0,
+    "profile": 0.35,
+    "angled": 0.31,
+    "room_sides": 20.0,
+    "offset": 0.46
+   },
+   "team_colours": {
+    "light": 1.18,
+    "textures": 0.01,
+    "enemy_colours": {}
+   }
+  },
+  "CTF-PryXon-SA-RE3": {
+   "views": 49,
+   "textures_per_view": 5.3,
+   "relief": 0.072,
+   "blank": 0.29,
+   "harsh": 0.1,
+   "ceiling_flat": 0.61,
+   "ceiling_textures": 2.5,
+   "views_with_light_fixture": 0.08,
+   "lights_with_fixture": 0.07,
+   "coloured_lights": 0.73,
+   "walls": {
+    "spots": 24,
+    "flat_run": 196,
+    "long_flat": 0.16,
+    "breaks": 8.6,
+    "profile": 0.21,
+    "angled": 0.48,
+    "room_sides": 19.5,
+    "offset": 0.63
+   },
+   "team_colours": {
+    "light": 0.34,
+    "textures": 0.029,
+    "enemy_colours": {
+     "PlayrShp.Panel.A3 at the blue flag": [
+      1684,
+      -141,
+      34
+     ]
+    }
+   }
+  },
+  "CTF-Rankin-PG2-SA": {
+   "views": 57,
+   "textures_per_view": 4.9,
+   "relief": 0.063,
+   "blank": 0.4,
+   "harsh": 0.0,
+   "ceiling_flat": 0.64,
+   "ceiling_textures": 2.1,
+   "views_with_light_fixture": 0.0,
+   "lights_with_fixture": 0.0,
+   "coloured_lights": 0.97,
+   "walls": {
+    "spots": 24,
+    "flat_run": 218,
+    "long_flat": 0.13,
+    "breaks": 10.0,
+    "profile": 0.11,
+    "angled": 0.2,
+    "room_sides": 17.0,
+    "offset": 0.65
+   },
+   "team_colours": {
+    "light": 0.2,
+    "textures": 0.013,
+    "enemy_colours": {}
+   }
+  },
+  "CTF-Rune-RTE4": {
+   "views": 51,
+   "textures_per_view": 4.9,
+   "relief": 0.098,
+   "blank": 0.23,
+   "harsh": 0.13,
+   "ceiling_flat": 0.54,
+   "ceiling_textures": 2.8,
+   "views_with_light_fixture": 0.0,
+   "lights_with_fixture": 0.01,
+   "coloured_lights": 0.83,
+   "walls": {
+    "spots": 24,
+    "flat_run": 127,
+    "long_flat": 0.02,
+    "breaks": 10.9,
+    "profile": 0.33,
+    "angled": 0.3,
+    "room_sides": 22.0,
+    "offset": 0.62
+   },
+   "team_colours": {
+    "light": 0.74,
+    "textures": -0.003,
+    "enemy_colours": {}
+   }
+  },
+  "CTF-Sprinta-SA-RE3": {
+   "views": 62,
+   "textures_per_view": 5.0,
+   "relief": 0.067,
+   "blank": 0.33,
+   "harsh": 0.05,
+   "ceiling_flat": 0.6,
+   "ceiling_textures": 2.7,
+   "views_with_light_fixture": 0.15,
+   "lights_with_fixture": 0.05,
+   "coloured_lights": 0.43,
+   "walls": {
+    "spots": 24,
+    "flat_run": 327,
+    "long_flat": 0.23,
+    "breaks": 6.0,
+    "profile": 0.22,
+    "angled": 0.35,
+    "room_sides": 16.5,
+    "offset": 0.41
+   },
+   "team_colours": {
+    "light": 0.0,
+    "textures": -0.001,
+    "enemy_colours": {}
+   }
+  },
+  "CTF-Talya-PG1": {
+   "views": 60,
+   "textures_per_view": 5.2,
+   "relief": 0.065,
+   "blank": 0.35,
+   "harsh": 0.0,
+   "ceiling_flat": 0.6,
+   "ceiling_textures": 2.7,
+   "views_with_light_fixture": 0.0,
+   "lights_with_fixture": 0.0,
+   "coloured_lights": 0.53,
+   "walls": {
+    "spots": 24,
+    "flat_run": 341,
+    "long_flat": 0.22,
+    "breaks": 5.9,
+    "profile": 0.17,
+    "angled": 0.09,
+    "room_sides": 15.0,
+    "offset": 0.65
+   },
+   "team_colours": {
+    "light": 0.05,
+    "textures": 0.044,
+    "enemy_colours": {}
+   }
+  }
+ },
+ "generated": {
+  "CTF-Bastion": {
+   "views": 69,
+   "textures_per_view": 4.0,
+   "relief": 0.051,
+   "blank": 0.3,
+   "harsh": 0.01,
+   "ceiling_flat": 0.79,
+   "ceiling_textures": 1.3,
+   "views_with_light_fixture": 0.0,
+   "lights_with_fixture": 0.0,
+   "coloured_lights": 0.03,
+   "walls": {
+    "spots": 24,
+    "flat_run": 257,
+    "long_flat": 0.19,
+    "breaks": 7.0,
+    "profile": 0.04,
+    "angled": 0.32,
+    "room_sides": 19.0,
+    "offset": 0.28
+   },
+   "team_colours": {
+    "light": 0.0,
+    "textures": 0.007,
+    "enemy_colours": {}
+   }
+  },
+  "CTF-Byproduct]I[-RM1": {
+   "views": 71,
+   "textures_per_view": 3.4,
+   "relief": 0.045,
+   "blank": 0.37,
+   "harsh": 0.03,
+   "ceiling_flat": 0.82,
+   "ceiling_textures": 1.3,
+   "views_with_light_fixture": 0.04,
+   "lights_with_fixture": 0.03,
+   "coloured_lights": 0.03,
+   "walls": {
+    "spots": 24,
+    "flat_run": 383,
+    "long_flat": 0.4,
+    "breaks": 5.4,
+    "profile": 0.04,
+    "angled": 0.13,
+    "room_sides": 13.5,
+    "offset": 0.54
+   },
+   "team_colours": {
+    "light": 0.0,
+    "textures": -0.006,
+    "enemy_colours": {}
+   }
+  },
+  "CTF-Cenote-v2": {
+   "views": 69,
+   "textures_per_view": 6.3,
+   "relief": 0.096,
+   "blank": 0.26,
+   "harsh": 0.01,
+   "ceiling_flat": 0.62,
+   "ceiling_textures": 2.7,
+   "views_with_light_fixture": 0.04,
+   "lights_with_fixture": 0.01,
+   "coloured_lights": 0.6,
+   "walls": {
+    "spots": 24,
+    "flat_run": 129,
+    "long_flat": 0.11,
+    "breaks": 12.5,
+    "profile": 0.16,
+    "angled": 0.37,
+    "room_sides": 34.5,
+    "offset": 0.63
+   },
+   "team_colours": {
+    "light": 0.39,
+    "textures": 0.034,
+    "enemy_colours": {}
+   }
+  },
+  "CTF-Cenote": {
+   "views": 63,
+   "textures_per_view": 5.7,
+   "relief": 0.094,
+   "blank": 0.24,
+   "harsh": 0.37,
+   "ceiling_flat": 0.61,
+   "ceiling_textures": 2.9,
+   "views_with_light_fixture": 0.06,
+   "lights_with_fixture": 0.01,
+   "coloured_lights": 0.6,
+   "walls": {
+    "spots": 24,
+    "flat_run": 116,
+    "long_flat": 0.04,
+    "breaks": 13.4,
+    "profile": 0.13,
+    "angled": 0.38,
+    "room_sides": 35.0,
+    "offset": 0.66
+   },
+   "team_colours": {
+    "light": 0.39,
+    "textures": 0.001,
+    "enemy_colours": {
+     "ShaneChurch.Demwin7 at the blue flag": [
+      3356,
+      544,
+      376
+     ]
+    }
+   }
+  },
+  "CTF-Coldrush": {
+   "views": 69,
+   "textures_per_view": 5.8,
+   "relief": 0.044,
+   "blank": 0.36,
+   "harsh": 0.26,
+   "ceiling_flat": 0.91,
+   "ceiling_textures": 1.7,
+   "views_with_light_fixture": 0.0,
+   "lights_with_fixture": 0.0,
+   "coloured_lights": 0.39,
+   "walls": {
+    "spots": 24,
+    "flat_run": 427,
+    "long_flat": 0.44,
+    "breaks": 5.6,
+    "profile": 0.06,
+    "angled": 0.11,
+    "room_sides": 16.0,
+    "offset": 0.25
+   },
+   "team_colours": {
+    "light": 0.35,
+    "textures": -0.03,
+    "enemy_colours": {}
+   }
+  },
+  "CTF-Derelict": {
+   "views": 69,
+   "textures_per_view": 4.2,
+   "relief": 0.045,
+   "blank": 0.33,
+   "harsh": 0.0,
+   "ceiling_flat": 0.75,
+   "ceiling_textures": 2.0,
+   "views_with_light_fixture": 0.0,
+   "lights_with_fixture": 0.0,
+   "coloured_lights": 0.37,
+   "walls": {
+    "spots": 24,
+    "flat_run": 342,
+    "long_flat": 0.28,
+    "breaks": 6.3,
+    "profile": 0.05,
+    "angled": 0.15,
+    "room_sides": 19.0,
+    "offset": 0.28
+   },
+   "team_colours": {
+    "light": 0.0,
+    "textures": -0.001,
+    "enemy_colours": {}
+   }
+  },
+  "CTF-Effluent": {
+   "views": 67,
+   "textures_per_view": 3.9,
+   "relief": 0.04,
+   "blank": 0.42,
+   "harsh": 0.01,
+   "ceiling_flat": 0.87,
+   "ceiling_textures": 1.8,
+   "views_with_light_fixture": 0.03,
+   "lights_with_fixture": 0.05,
+   "coloured_lights": 0.11,
+   "walls": {
+    "spots": 24,
+    "flat_run": 312,
+    "long_flat": 0.34,
+    "breaks": 5.7,
+    "profile": 0.05,
+    "angled": 0.22,
+    "room_sides": 16.0,
+    "offset": 0.24
+   },
+   "team_colours": {
+    "light": 0.0,
+    "textures": 0.005,
+    "enemy_colours": {}
+   }
+  },
+  "CTF-EffluentDressed": {
+   "views": 63,
+   "textures_per_view": 6.8,
+   "relief": 0.089,
+   "blank": 0.34,
+   "harsh": 0.07,
+   "ceiling_flat": 0.63,
+   "ceiling_textures": 3.9,
+   "views_with_light_fixture": 0.73,
+   "lights_with_fixture": 0.52,
+   "coloured_lights": 0.88,
+   "walls": {
+    "spots": 24,
+    "flat_run": 264,
+    "long_flat": 0.25,
+    "breaks": 8.4,
+    "profile": 0.09,
+    "angled": 0.26,
+    "room_sides": 18.5,
+    "offset": 0.3
+   },
+   "team_colours": {
+    "light": 0.46,
+    "textures": 0.034,
+    "enemy_colours": {}
+   }
+  },
+  "CTF-Lowtown": {
+   "views": 69,
+   "textures_per_view": 3.7,
+   "relief": 0.036,
+   "blank": 0.4,
+   "harsh": 0.0,
+   "ceiling_flat": 0.85,
+   "ceiling_textures": 1.5,
+   "views_with_light_fixture": 0.07,
+   "lights_with_fixture": 0.01,
+   "coloured_lights": 0.56,
+   "walls": {
+    "spots": 24,
+    "flat_run": 262,
+    "long_flat": 0.24,
+    "breaks": 7.0,
+    "profile": 0.03,
+    "angled": 0.2,
+    "room_sides": 18.0,
+    "offset": 0.16
+   },
+   "team_colours": {
+    "light": 0.1,
+    "textures": -0.003,
+    "enemy_colours": {}
+   }
+  },
+  "CTF-Motherlode": {
+   "views": 68,
+   "textures_per_view": 3.4,
+   "relief": 0.03,
+   "blank": 0.4,
+   "harsh": 0.02,
+   "ceiling_flat": 0.81,
+   "ceiling_textures": 1.6,
+   "views_with_light_fixture": 0.0,
+   "lights_with_fixture": 0.0,
+   "coloured_lights": 0.85,
+   "walls": {
+    "spots": 24,
+    "flat_run": 979,
+    "long_flat": 0.65,
+    "breaks": 3.8,
+    "profile": 0.07,
+    "angled": 0.06,
+    "room_sides": 12.5,
+    "offset": 0.28
+   },
+   "team_colours": {
+    "light": 0.0,
+    "textures": 0.018,
+    "enemy_colours": {}
+   }
+  },
+  "CTF-Skidrow": {
+   "views": 69,
+   "textures_per_view": 4.3,
+   "relief": 0.039,
+   "blank": 0.38,
+   "harsh": 0.0,
+   "ceiling_flat": 0.87,
+   "ceiling_textures": 1.6,
+   "views_with_light_fixture": 0.17,
+   "lights_with_fixture": 0.02,
+   "coloured_lights": 0.64,
+   "walls": {
+    "spots": 24,
+    "flat_run": 316,
+    "long_flat": 0.39,
+    "breaks": 6.7,
+    "profile": 0.04,
+    "angled": 0.21,
+    "room_sides": 17.0,
+    "offset": 0.43
+   },
+   "team_colours": {
+    "light": 0.0,
+    "textures": -0.003,
+    "enemy_colours": {}
+   }
+  },
+  "CTF-Sludgeline": {
+   "views": 70,
+   "textures_per_view": 5.2,
+   "relief": 0.047,
+   "blank": 0.35,
+   "harsh": 0.0,
+   "ceiling_flat": 0.84,
+   "ceiling_textures": 1.6,
+   "views_with_light_fixture": 0.0,
+   "lights_with_fixture": 0.0,
+   "coloured_lights": 0.27,
+   "walls": {
+    "spots": 24,
+    "flat_run": 263,
+    "long_flat": 0.27,
+    "breaks": 7.1,
+    "profile": 0.06,
+    "angled": 0.23,
+    "room_sides": 21.0,
+    "offset": 0.46
+   },
+   "team_colours": {
+    "light": 0.0,
+    "textures": -0.001,
+    "enemy_colours": {}
+   }
+  },
+  "CTF-Slumgate": {
+   "views": 70,
+   "textures_per_view": 3.2,
+   "relief": 0.038,
+   "blank": 0.36,
+   "harsh": 0.0,
+   "ceiling_flat": 0.8,
+   "ceiling_textures": 1.2,
+   "views_with_light_fixture": 0.3,
+   "lights_with_fixture": 0.03,
+   "coloured_lights": 0.45,
+   "walls": {
+    "spots": 24,
+    "flat_run": 300,
+    "long_flat": 0.26,
+    "breaks": 7.3,
+    "profile": 0.08,
+    "angled": 0.14,
+    "room_sides": 20.0,
+    "offset": 0.49
+   },
+   "team_colours": {
+    "light": 0.0,
+    "textures": -0.0,
+    "enemy_colours": {}
+   }
+  },
+  "CTF-Tenement": {
+   "views": 70,
+   "textures_per_view": 3.5,
+   "relief": 0.034,
+   "blank": 0.39,
+   "harsh": 0.0,
+   "ceiling_flat": 0.85,
+   "ceiling_textures": 1.7,
+   "views_with_light_fixture": 0.0,
+   "lights_with_fixture": 0.0,
+   "coloured_lights": 0.0,
+   "walls": {
+    "spots": 24,
+    "flat_run": 318,
+    "long_flat": 0.38,
+    "breaks": 5.5,
+    "profile": 0.02,
+    "angled": 0.24,
+    "room_sides": 17.0,
+    "offset": 0.26
+   },
+   "team_colours": {
+    "light": 0.1,
+    "textures": -0.001,
+    "enemy_colours": {}
+   }
+  },
+  "CTF-Voltaic": {
+   "views": 66,
+   "textures_per_view": 7.2,
+   "relief": 0.098,
+   "blank": 0.28,
+   "harsh": 0.07,
+   "ceiling_flat": 0.59,
+   "ceiling_textures": 2.9,
+   "views_with_light_fixture": 0.86,
+   "lights_with_fixture": 0.46,
+   "coloured_lights": 0.91,
+   "walls": {
+    "spots": 24,
+    "flat_run": 116,
+    "long_flat": 0.04,
+    "breaks": 13.1,
+    "profile": 0.09,
+    "angled": 0.33,
+    "room_sides": 34.0,
+    "offset": 0.68
+   },
+   "team_colours": {
+    "light": 0.46,
+    "textures": 0.016,
+    "enemy_colours": {
+     "UTtech2.Deco.ralScrn1 at the blue flag": [
+      3516,
+      -20,
+      200
+     ]
+    }
+   }
+  }
+ }
+}

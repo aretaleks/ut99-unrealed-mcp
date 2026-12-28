@@ -12,12 +12,17 @@ Exit code 1 if any recorded expectation changed.
 """
 import json
 import sys
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+import autofix  # noqa: E402
+import detail  # noqa: E402
 import metrics  # noqa: E402
+import render3d  # noqa: E402
 import rules  # noqa: E402
+import ucc  # noqa: E402
 from mapgen import MapDoc  # noqa: E402
 
 EX = Path(__file__).resolve().parents[1] / "examples"
@@ -32,22 +37,37 @@ CHECKS = ["no spawns in the flag room", "no spawns with line of sight to own fla
 
 
 LINT = {"coplanar faces (missing polygons)": "Coplanar faces", "knife edges": "Knife edge", "flag height": "uu above the floor",
-        "fake ramp over semisolid steps": "Fake-stairs ramp", "sky steps": "Sky step at", "cube skybox": "Sky room #"}
+        "fake ramp over semisolid steps": "Fake-stairs ramp", "sky steps": "Sky step at", "cube skybox": "Sky room #",
+        "props in doorways": "Prop in the way",
+        "slow kicker": "Slow kicker", "kicker misses": "misses its target", "cover at a kicker": "crowds kicker",
+        "carved-away solid": "is carved away",
+        "doubled lift": "Doubled lift", "doubled kicker": "Doubled kicker", "invisible lift": "Invisible lift", "cramped opening": "Cramped: opening",
+        "closed route": "Closed route"}
+
+
+def one(f: Path) -> tuple[str, dict]:
+    doc = MapDoc.from_json(f.read_text(encoding="utf-8"))
+    st = {c["check"]: c["status"] for c in rules.evaluate(metrics.compute(doc))}
+    res = {c: st[c] for c in CHECKS if c in st}
+    # build-time lint (missing polygons, knife edges, sunk flags): found or not
+    import server  # imported late: it starts nothing, but pulls in the MCP package
+    lint = server._lint(doc)
+    for key, pat in LINT.items():
+        res[f"lint: {key}"] = "FOUND" if any(pat in x for x in lint) else "none"
+    res["lint: portal on a visible face"] = "FOUND" if any(autofix.portal_on_face(doc, e) for e in doc.elements if doc.is_portal(e)) else "none"
+    # looks that can be told from the model: same walls everywhere, same cover everywhere, red pictures in the blue base
+    looks = detail.room_looks(doc, lambda t: render3d.named(ucc.GAME_DIR, t))
+    res.update({c["check"]: c["status"] for c in rules.room_checks(looks)})
+    res["look: enemy colours"] = "FOUND" if detail.enemy_textures(doc, lambda t: render3d.named_colour(ucc.GAME_DIR, t)) else "none"
+    return f.stem, res
 
 
 def run() -> dict:
     out = {}
-    for f in sorted(EX.glob("CTF-*.json")):
-        doc = MapDoc.from_json(f.read_text(encoding="utf-8"))
-        m = metrics.compute(doc)
-        st = {c["check"]: c["status"] for c in rules.evaluate(m)}
-        out[f.stem] = {c: st[c] for c in CHECKS if c in st}
-        # build-time lint (missing polygons, knife edges, sunk flags): found or not
-        import server  # imported late: it starts nothing, but pulls in the MCP package
-        lint = server._lint(doc)
-        for key, pat in LINT.items():
-            out[f.stem][f"lint: {key}"] = "FOUND" if any(pat in x for x in lint) else "none"
-        print(f.stem, {c: s for c, s in out[f.stem].items() if s != "PASS"}, flush=True)
+    with ProcessPoolExecutor(6) as ex:  # maps are independent; 6 keeps the machine usable
+        for name, res in ex.map(one, sorted(EX.glob("CTF-*.json"), key=lambda f: -f.stat().st_size)):
+            out[name] = res
+            print(name, {c: s for c, s in res.items() if s != "PASS"}, flush=True)
     return out
 
 

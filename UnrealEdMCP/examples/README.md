@@ -6,7 +6,7 @@ Maps generated with this toolkit that an experienced iCTF player played and revi
 python research/regression.py
 ```
 
-(from the `UnrealEdMCP` folder, about a minute). It compares what the checks and the build lint say about each map with [`expected.json`](expected.json):
+(from the `UnrealEdMCP` folder, under a minute). It compares what the checks and the build lint say about each map with [`expected.json`](expected.json):
 - **Each review's problems must still be found.**
 - **Things the reviewer liked must still pass**, e.g. Sludgeline's mid in the big-empty-room check.
 
@@ -28,5 +28,11 @@ They are **the maps as reviewed, problems included**. They're not examples of go
 | CTF-Derelict | Black strip at the bottom of carved stairs: a riser coplanar with its tunnel (coplanar-face lint); a map "like" another should reuse its props (`extract_assets`). |
 | CTF-Lowtown | Three spawns in one view; a huge, tall room with one plain cube in it. Props copied from DOM-Condemned were removed from this file (no game content in the repo), so the checks run on the generated geometry only. |
 | CTF-Slumgate | Fake stairs that still jittered, and a hole at the top of the middle stairs: semisolid steps under the invisible ramp, so the engine dropped the ramp (fake-ramp lint; `build_map` now traces the built BSP). A cube skybox whose corners showed, and a brick strip floating between two sky ceilings (sky-room and sky-step lints). Props copied from DOM-Condemned removed. |
+| CTF-Cenote | The same block pile in almost every room; three wall bricks of one colour; busy small-tile textures; a red window in the blue base; no team colour on the walls (cover, room and enemy-colour checks). *Liked:* the best one-prompt map so far. |
+| CTF-Cenote-v2 | A zone portal in the plane of a stair riser (portal check); jars in the running lane between two rooms (prop lint). The floor holes in the crypt corners only show in a build, so they are not in the expectations. *Liked:* much better than v1; the jars themselves. |
+| CTF-Voltaic | The same three-high box stack in every room, two of them in doorway lanes (prop lint); slow pads (216 uu/s), one crowded by a crate and one missing its target; the red half's deck carved away by the core room (kicker and carved-away lints); a red screen in the blue base. |
+| CTF-Voltaic-v2 | Two lifts per side to the same deck, flush and in the floor's texture; two pads side by side; a door 192 from a deck; a low wall closing the gap between the column and the room's wall (lints). The 45° wedge at the store room shows in the build report. |
+
+Two more generated maps, **CTF-Effluent** and **CTF-Skidrow**, are not in this set: they have no review of their own yet. With the maps above they were the "before" group when the look checks were calibrated (`research/look_pool.json`, GUIDE §9).
 
 Built with stock UT99 textures only. New reviewed maps belong here too: add the project, record the expectations, and add a row.

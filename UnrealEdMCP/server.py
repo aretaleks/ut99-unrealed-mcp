@@ -26,12 +26,15 @@ import metrics as mmetrics  # noqa: E402
 import rules  # noqa: E402
 import texalign  # noqa: E402
 import texpkg  # noqa: E402
+import tight
 import unrbsp  # noqa: E402
 import patch as pmode  # noqa: E402
 import review as mreview  # noqa: E402
 import layout as mlayout  # noqa: E402
 import assets as massets  # noqa: E402
 import flair  # noqa: E402
+import detail  # noqa: E402
+import render3d  # noqa: E402
 import mapgen  # noqa: E402
 from t3dimport import import_t3d  # noqa: E402
 from mapgen import PF_AUTOUPAN, PF_AUTOVPAN, PF_FAKEBACKDROP, PF_UNLIT, PF_INVISIBLE, PORTAL_FLAGS, PF_PORTAL, PF_TWOSIDED, PF_NOTSOLID, PF_TRANSLUCENT, MapDoc, ZONE_CLASSES  # noqa: E402
@@ -66,6 +69,10 @@ every opening between two zones (corridor cross-section, doorway, top of a lava 
 completely (edges flush with or extending into walls). Then put exactly one zone actor (add_zone) inside each sealed
 region. add_corridor(portal=True) and add_hazard_pit do this for you. Max 63 zones per map.
 
+Look: bare boxes look bland. After all geometry, finish every room with dress_room (vary walls, ceiling and fixtures per
+room), add a few of add_ribs / add_pipe / add_bridge / add_lift / add_grate_floor / add_low_platform / add_relief /
+add_broken_bricks to fit the theme, and give each base its team colour (tint_base, dress_room(team=...)) before
+mirror_map, which swaps red and blue. After build_map, look at the result with render_view.
 Lights: radius is the UT LightRadius byte; real reach ~ 25*(radius+1) uu. saturation 255 = white, 0 = fully
 coloured; hue 0=red, 32=orange/yellow, 80=green, 128=cyan, 160=blue, 200=purple. Brightness 0-255.
 Typical: brightness 150-220, radius 20-48, placed ~64uu below ceilings; zones can also have ambient light.
@@ -172,10 +179,14 @@ def _added(*els) -> str:
 # ---------------------------------------------------------------- map management
 @mcp.tool()
 def new_map(name: str, title: str = "", author: str = "Claude", default_texture: str = "", grid: float = 16,
-            gametype: str = "ctf") -> str:
+            gametype: str = "ctf", theme: str = "") -> str:
     """Start a new map project. name = file name without extension, e.g. 'CTF-Foundry' (iCTF) or 'DM-Foundry'.
     gametype: 'ctf' (default; needs add_flag for both teams) or 'dm'.
-    default_texture is used for any surface without an explicit texture (e.g. 'Ancient.A_bs3')."""
+    default_texture is used for any surface without an explicit texture (e.g. 'Ancient.A_bs3').
+    theme: 'tech', 'industrial' or 'ancient' = the texture roles the detail tools (dress_room, add_pipe, add_ribs ...)
+    use; empty = guessed from the textures."""
+    if theme and theme not in detail.THEMES:
+        raise ValueError(f"theme must be one of {list(detail.THEMES)}")
     name = _safe_name(name)
     if (PROJECTS / f"{name}.json").exists():
         return f"Project '{name}' already exists - use open_map('{name}') or choose another name."
@@ -184,6 +195,7 @@ def new_map(name: str, title: str = "", author: str = "Claude", default_texture:
     if gametype not in ("ctf", "dm"):
         raise ValueError("gametype must be 'ctf' or 'dm'")
     m.gametype = gametype
+    m.theme = theme
     STATE.update(doc=m, name=name, patch=None)
     save()
     return f"New map '{name}' created (grid {grid})."
@@ -251,9 +263,22 @@ def get_map() -> str:
 
 
 @mcp.tool()
-def set_map_info(title: str | None = None, author: str | None = None, default_texture: str | None = None, grid: float | None = None) -> str:
-    """Change title / author / default texture / snapping grid (0 disables snapping)."""
+def set_map_info(title: str | None = None, author: str | None = None, default_texture: str | None = None, grid: float | None = None,
+                 theme: str | None = None, theme_textures: dict | None = None) -> str:
+    """Change title / author / default texture / snapping grid (0 disables snapping).
+    theme = texture roles for the detail tools ('tech', 'industrial', 'ancient'); theme_textures overrides single
+    roles, e.g. {"trim": "Pkg.Name", "beam": ...} (roles: trim, beam, plinth, wainscot, pilaster, ceiling, pipe, collar,
+    grate, deck, glass, relief, rubble, bracket)."""
     d = doc()
+    if theme is not None:
+        if theme and theme not in detail.THEMES:
+            raise ValueError(f"theme must be one of {list(detail.THEMES)}")
+        d.theme = theme
+    if theme_textures is not None:
+        bad = [k for k in theme_textures if k not in detail.THEMES["tech"] or k in ("wall_light", "ceiling_light", "fixture")]
+        if bad:
+            raise ValueError(f"unknown texture roles {bad}")
+        d.theme_textures = {**d.theme_textures, **theme_textures}
     if title is not None:
         d.title = title
     if author is not None:
@@ -304,8 +329,29 @@ def _sky_flags(csg: str, sky) -> dict:
     return out
 
 
-def _round_outline(x0, y0, x1, y1, corner: str, size: float, segments: int) -> list[list[float]]:
-    """Convex rectangle outline with square / chamfered / rounded corners (counter-clockwise, integer coords)."""
+def _round_outline(x0, y0, x1, y1, corner: str, size: float, segments: int, each: dict | None = None) -> list[list[float]]:
+    """Convex rectangle outline with square / chamfered / rounded corners (counter-clockwise, integer coords).
+    each = {"se" | "ne" | "nw" | "sw": size} overrides single corners (+X = east, +Y = north)."""
+    if each:
+        bad = set(each) - {"se", "ne", "nw", "sw"}
+        if bad:
+            raise ValueError(f"corners: se, ne, nw, sw - not {sorted(bad)}")
+        sz = [min(each.get(k, size if corner != "square" else 0), x1 - x0, y1 - y0) for k in ("se", "ne", "nw", "sw")]
+        W, H = x1 - x0, y1 - y0
+        if sz[0] + sz[3] > W or sz[1] + sz[2] > W or sz[0] + sz[1] > H or sz[2] + sz[3] > H:
+            raise ValueError("the corner cuts overlap: two corners on one side may take at most that side's length")
+        n = max(2, segments) if corner == "round" else 1
+        pts = []
+        for s, (sx, sy), (px, py), a0 in zip(sz, ((-1, 1), (-1, -1), (1, -1), (1, 1)), ((x1, y0), (x1, y1), (x0, y1), (x0, y0)),
+                                             (-90, 0, 90, 180)):
+            for k in range(n + 1):
+                a = math.radians(a0 + 90 * k / n)
+                p = [round(px + sx * s + s * math.cos(a)), round(py + sy * s + s * math.sin(a))]
+                if not pts or p != pts[-1]:
+                    pts.append(p)
+        if pts[0] == pts[-1]:
+            pts.pop()
+        return pts
     if corner == "square" or size <= 0:
         return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
     size = min(size, (x1 - x0) / 2, (y1 - y0) / 2)
@@ -327,14 +373,17 @@ def _round_outline(x0, y0, x1, y1, corner: str, size: float, segments: int) -> l
 @mcp.tool()
 def add_room(min: list[float], max: list[float], corner: str = "chamfer", corner_size: float = 128, segments: int = 4,
              csg: str = "subtract", texture: str = "", floor_texture: str = "", wall_texture: str = "",
-             ceiling_texture: str = "", group: str = "", sky: list[str] | None = None) -> str:
+             ceiling_texture: str = "", group: str = "", sky: list[str] | None = None,
+             corners: dict | None = None) -> str:
     """Room (or block) from min to max with shaped corners - breaks up rectangular geometry for a more natural look.
     corner: 'square' | 'chamfer' (45 deg cut, like the hexagonal outlines players like) | 'round' (arc of `segments`
     faces per corner; 4-6 segments = 15-22 deg each, like Command's corridor corners). corner_size = cut length /
-    radius in uu. sky=['ceiling'] for an open-sky room."""
+    radius in uu. sky=['ceiling'] for an open-sky room.
+    corners = {"ne": 256, "sw": 64, "se": 0} sizes single corners (+X = east, +Y = north): four equal chamfers on every
+    room is what makes generated maps look generic. Cut one big corner, leave another square, and add add_alcove bays."""
     c, s = _box_minmax(min, max)
     x0, y0, x1, y1 = c[0] - s[0] / 2, c[1] - s[1] / 2, c[0] + s[0] / 2, c[1] + s[1] / 2
-    pts = _round_outline(x0, y0, x1, y1, corner, corner_size, segments)
+    pts = _round_outline(x0, y0, x1, y1, corner, corner_size, segments, corners)
     d = doc()
     cx, cy = d.snap(c[0]), d.snap(c[1])
     e = d.add("brush", shape="prism", csg=csg, location=[cx, cy, c[2]], points=[[p[0] - cx, p[1] - cy] for p in pts],
@@ -410,16 +459,55 @@ def add_skybox(texture: str, width: float = 6144, height: float = 384, pan: str 
 
 
 @mcp.tool()
-def add_window(min: list[float], max: list[float], group: str = "") -> str:
+def add_window(min: list[float], max: list[float], group: str = "", glass: bool = False, frame: float = 0,
+               theme: str = "") -> str:
     """See-through opening that players cannot pass (Anfractuous-style): carves the opening (e.g. through a wall
     into a lava / slime / sky vista beyond the playable area) and fills it with an invisible semisolid blocker
-    (PolyFlags 33, as in Anfractuous). The area behind should be carved separately and stay unreachable."""
+    (PolyFlags 33, as in Anfractuous). The area behind should be carved separately and stay unreachable.
+    glass=True (CTF-Anvil): a visible translucent pane instead; it blocks players and shots, so it can also sit between
+    two playable rooms to let them see each other. frame = width of a metal frame round the opening (e.g. 16)."""
     d = doc()
     c, s = _box_minmax(min, max)
+    if glass or frame:
+        return _glass_window(d, c, s, glass, frame, group, theme)
     hole = d.add("brush", shape="box", csg="subtract", location=c, size=s, group=group or "Windows")
     blk = d.add("brush", shape="box", csg="semisolid", location=c, size=s, poly_flags=PF_INVISIBLE,
                 group=(group or "Windows") + "Blocker")
     return _added(hole, blk)
+
+
+def _glass_window(d: MapDoc, c, s, glass: bool, frame: float, group: str, theme: str) -> str:
+    T = detail.theme_of(d, theme)
+    if glass:
+        detail.fits(T, "glass")
+    # the wall's thickness runs along the axis with open space at both ends
+    ends = detail.Space(d).state(np.array([[c[i] + sg * (s[i] / 2 + 8) * (i == j) for i in range(3)]
+                                           for j in (0, 1) for sg in (-1, 1)])) == 1
+    k = 0 if ends[:2].all() and not ends[2:].all() else 1 if ends[2:].all() and not ends[:2].all() else int(s[0] > s[1])
+    if 2 * frame + 32 > min(s[1 - k], s[2]):
+        raise ValueError("frame is too wide for this opening")
+    g = group or "Windows"
+    els = [d.add("brush", shape="box", csg="subtract", location=c, size=s, group=g)]
+    lo, hi = [c[i] - s[i] / 2 for i in range(3)], [c[i] + s[i] / 2 for i in range(3)]
+
+    def bx(a, b, z0, z1, thick, csg, tex, **kw):
+        q0, q1 = [0, 0, z0], [0, 0, z1]
+        q0[k], q1[k], q0[1 - k], q1[1 - k] = c[k] - thick / 2, c[k] + thick / 2, a, b
+        kind, p = detail.box(q0, q1, csg, tex, g, **kw)
+        els.append(d.add(kind, **p))
+    a, b, f = lo[1 - k], hi[1 - k], frame
+    if f:
+        sc = detail.fit_scale(f, _tex_size(T["trim"])[1])
+        # 8 proud of the wall on both sides: flush faces would be coplanar with the rooms' walls (dropped polygons)
+        bx(a, a + f, lo[2], hi[2], s[k] + 16, "semisolid", T["trim"], tex_scale=sc)
+        bx(b - f, b, lo[2], hi[2], s[k] + 16, "semisolid", T["trim"], tex_scale=sc)
+        bx(a + f, b - f, lo[2], lo[2] + f, s[k] + 16, "semisolid", T["trim"], tex_scale=sc)
+        bx(a + f, b - f, hi[2] - f, hi[2], s[k] + 16, "semisolid", T["trim"], tex_scale=sc)
+    if glass:
+        bx(a + f, b - f, lo[2] + f, hi[2] - f, 4, "semisolid", T["glass"], poly_flags=PF_TRANSLUCENT)
+    else:
+        bx(a + f, b - f, lo[2] + f, hi[2] - f, s[k], "semisolid", "", poly_flags=PF_INVISIBLE)
+    return _added(*els)
 
 
 # Frame textures that stand out from the wall (the user: most community frames differ from the wall around them).
@@ -509,7 +597,7 @@ def add_door_frame(center: list[float], floor_z: float, width: float = 256, heig
 
 
 @mcp.tool()
-def add_stack(center: list[float], floor_z: float, count: int = 3, size: list[float] | None = None,
+def add_stack(center: list[float], floor_z: float, count: int = 0, size: list[float] | None = None,
               sizes: list[list[float]] | None = None, max_offset: float = 0.15, max_rotation: float = 15,
               yaw: float = 0, seed: int | None = None, texture: str = "", top_texture: str = "",
               csg: str = "semisolid", group: str = "Stacks") -> str:
@@ -519,8 +607,11 @@ def add_stack(center: list[float], floor_z: float, count: int = 3, size: list[fl
     size = [x,y,z] of every box (default 64 cube) or sizes = one per level from the bottom (e.g. a big crate
     with a smaller one on top). Styles: neat / tech (max_offset 0.05, max_rotation 0-5), stored crates (0.15, 15),
     messy / ruined (0.3, 35). count=1 with a rotation = a single turned crate or brick. Vary count, sizes and
-    seed between stacks; group several stacks and singles into a cluster. Same seed = same pile."""
+    seed between stacks; group several stacks and singles into a cluster. Same seed = same pile.
+    count defaults to one box per entry of sizes, or 3. Refused in doorway lanes, on spawns and beside kickers.
+    At most two stacks per half: other rooms get other cover (add_prop)."""
     d = doc()
+    count = int(count) or (len(sizes) if sizes else 3)
     if not 1 <= int(count) <= 5:
         raise ValueError("count must be 1-5")
     if not 0 <= max_offset <= 0.35:
@@ -534,6 +625,10 @@ def add_stack(center: list[float], floor_z: float, count: int = 3, size: list[fl
     if seed is None:
         seed = int(abs(cx) * 7 + abs(cy) * 13 + abs(floor_z) * 3 + count)
     lay = flair.stack_layout(int(count), [list(map(float, s)) for s in lv], max_offset, max_rotation, yaw, seed)
+    w = max(math.hypot(*b["size"][:2]) for b in lay) / 2 * 0.8
+    bad = _spot_taken(d, np.array([cx - w, cy - w, floor_z]), np.array([cx + w, cy + w, floor_z + lay[0]["size"][2]]), detail.doorways(d))
+    if bad:
+        raise ValueError(f"the stack would stand {bad}")
     els = []
     for k, b in enumerate(lay):
         ft = {"top": top_texture} if top_texture else {}
@@ -542,6 +637,56 @@ def add_stack(center: list[float], floor_z: float, count: int = 3, size: list[fl
                          size=b["size"], yaw=b["yaw"], texture=texture, face_textures=ft, group=group))
     top = lay[-1]["z"] + lay[-1]["size"][2]
     return _added(*els) + f" | {count} high, top at z={floor_z + top:.0f} (seed {seed})"
+
+
+@mcp.tool()
+def add_prop(kind: str, center: list[float], floor_z: float, yaw: float = 0, seed: int = 0, count: int = 0, texture: str = "",
+             accent: str = "", theme: str = "") -> str:
+    """A piece of cover or decoration that says where you are. Use DIFFERENT kinds in different rooms, not add_stack everywhere:
+    ancient: 'rubble' (heap of 4-8 blocks in a corner: center = the corner point, yaw = direction into the room),
+    'ruined_wall' (stepped remains, 190-320 long in the direction of yaw), 'broken_column' (stump and
+    fallen drum), 'sarcophagus' (lid askew), 'altar', 'obelisk' (200 high), 'urns' (2-4 solid jars, decoration), 'vases' (1-3 of the game's
+    breakable jars, as on Iztac: on a shelf, ledge or in a corner);
+    tech / industrial: 'drums' (3-5), 'tank' (184 high), 'generator', 'console', 'barrier'.
+    center = [x,y] on the floor. seed varies shape and arrangement, count the number of blocks / pieces. texture = main material,
+    accent = base, lid, bands. A prop in the running lane of a doorway (192 in front of it) is refused. Place props off the running line: corners, beside doors, against pillars; one landmark per room.
+    Add them before dress_room, so trims stop at them."""
+    d = doc()
+    T = detail.theme_of(d, theme)
+    sp = detail.Space(d)
+    free = lambda P: bool((sp.state(np.array(P, float)) == 1).all())  # noqa: E731
+    els = detail.prop(kind, (d.snap(center[0]), d.snap(center[1]), float(floor_z)), yaw, T, texture, accent, seed, count, free)
+    lanes = detail.doorways(d)
+    for e in list(els):
+        V = np.array([v for q in e[1]["polys"] for v in q], float) if e[0] == "brush" else np.array([[-14, -14, -20], [14, 14, 20]], float)
+        W = V + np.array(e[1]["location"], float)
+        lo, hi = W.min(0), W.max(0)
+        bad = _spot_taken(d, lo, hi, lanes)
+        if bad and kind == "rubble":
+            els.remove(e)  # the heap just gets smaller there
+            continue
+        if bad:
+            raise ValueError(f"the {kind} would stand {bad}")
+        P = V * 0.96 + np.array(e[1]["location"], float)
+        if kind != "rubble" and not free(P):
+            raise ValueError(f"no room for the {kind} there: it would stick into a wall, step or other cover")
+    if not els:
+        raise ValueError("no block fits: center must be the corner of the room, yaw must point into the room")
+    note = ""
+    if kind not in ("rubble", "vases"):  # a strip behind it that players get stuck in or hide in
+        B = np.concatenate([np.array([v for q in e[1]["polys"] for v in q], float) + np.array(e[1]["location"], float) for e in els])
+        lo, hi, mid = B.min(0), B.max(0), (B.min(0) + B.max(0)) / 2
+        for k in (0, 1):
+            for sg, edge in ((-1, lo[k]), (1, hi[k])):
+                Q = np.tile([mid[0], mid[1], floor_z + 40], (11, 1))
+                Q[:, k] = edge + sg * (8 + 16 * np.arange(11))
+                hit = np.flatnonzero(sp.state(Q) != 1)
+                if len(hit) and hit[0] > 0:
+                    note += f" WARNING: leaves a {16 * hit[0]:.0f} wide slot to the {'west east south north'.split()[2 * k + (sg > 0)]}: push it against the wall or keep 192+"
+    P = np.array([[center[0], center[1], floor_z - 6]])
+    if kind != "rubble" and (sp.state(P) == 1).any():
+        raise ValueError("there is no floor under it at floor_z")
+    return _brief(_put(els)) + note
 
 
 @mcp.tool()
@@ -693,7 +838,8 @@ def add_ramp(min: list[float], max: list[float], rises_toward: str = "+x", csg: 
 @mcp.tool()
 def add_stairs(start: list[float], floor_z: float, direction: str = "+x", steps: int = 8, step_height: float = 16,
                step_depth: float = 32, width: float = 256, mode: str = "add", headroom: float = 256,
-               texture: str = "", group: str = "", fake_ramp: bool = True) -> str:
+               texture: str = "", group: str = "", fake_ramp: bool = True, wall_texture: str = "",
+               ceiling_texture: str = "") -> str:
     """Straight staircase. start = [x,y] centre of the bottom edge of the first step, going up toward
     direction ('+x','-x','+y','-y'). mode='add': solid steps placed inside an existing open space;
     mode='subtract': carve ONE stair tunnel through solid (flat ceiling `headroom` above the top step, over the
@@ -701,7 +847,8 @@ def add_stairs(start: list[float], floor_z: float, direction: str = "+x", steps:
     jagged ceilings and flights cut off at the wall on CTF-Tenement). step_height must be <= 24.
     fake_ramp=True (default) adds "fake stairs" like Duku: an invisible semisolid ramp through the step edges, so
     players glide up smoothly while seeing stairs. Slope = atan(step_height/step_depth) must be <= 30 deg
-    (16/32 = 27 deg, as on Duku). Leave >= 256uu of free floor beyond the top and in front of the bottom."""
+    (16/32 = 27 deg, as on Duku). texture = the steps; a carved
+    tunnel's walls and ceiling take wall_texture / ceiling_texture (default: the map's default texture, not the steps'). Leave >= 256uu of free floor beyond the top and in front of the bottom."""
     d = doc()
     if step_height > 24:
         raise ValueError("step_height > 24 cannot be walked up in UT")
@@ -723,6 +870,8 @@ def add_stairs(start: list[float], floor_z: float, direction: str = "+x", steps:
         ys = [a[1] + py * width / 2, a[1] - py * width / 2, b[1] + py * width / 2, b[1] - py * width / 2]
         c, s = _box_minmax([min(xs), min(ys), floor_z], [max(xs), max(ys), floor_z + steps * step_height + headroom])
         els.append(d.add("brush", shape="box", csg="subtract", location=c, size=s, texture=texture,
+                         face_textures=_faces("subtract", texture, wall_texture or d.default_texture,
+                                              ceiling_texture or wall_texture or d.default_texture),
                          group=(group or "Stairs") + "Tunnel"))
     # carve mode: a 16uu floor-level landing before the first riser, so the riser never lies on the wall plane of
     # the room the stairwell opens from (flights usually start at a doorway)
@@ -934,11 +1083,18 @@ def _tex_size(tex: str) -> list[int]:
 
 
 @mcp.tool()
-def add_kicker(x: float, y: float, floor_z: float, target: list[float], apex: float = 96, pad: str | bool = "ring",
+def add_kicker(x: float, y: float, floor_z: float, target: list[float], apex: float = 40, pad: str | bool = "ring",
                pad_texture: str = "", center_texture: str = "", light: bool = True, light_hue: int = 30,
-               light_saturation: int = 160, beam_texture: str = "") -> str:
+               light_saturation: int = 160, beam_texture: str = "", keep_speed: bool = False) -> str:
     """Bouncer / jump pad (UT Kicker, as on Duku; Nuance uses jump pads): launches players from [x,y] at floor_z so
-    they land on target [x,y,floor_z]. apex = extra height of the arc above the higher end (64-192). Use kickers
+    they land on target [x,y,floor_z]. apex = extra height of the arc above the higher end: keep it low (32-64), a high arc is
+    slow and makes the player an easy target. A pad cancels the player's own speed, so it must throw at 450+ uu/s sideways:
+    that needs about 450 distance for a rise of 192 (the tool warns and names the distance).
+    keep_speed=True = the other community type (Duku, Nuance99, Sprinta): only height, players keep running and steer.
+    Two ledges on opposite sides of one spot: ONE keep_speed pad between them (apex 150-280, like Duku), never two pads side
+    by side. No two kickers within 600 (pool: 625 or more); refused.
+    Place pads beside the running line with a wall behind and a free view of the target, no cover within 144, aimed the way
+    the player goes on (into a passage, not at a wall). Use kickers
     (or add_teleporter) to reach elevated paths quickly instead of long ramps. The KickVelocity is solved for UT
     gravity (950) with bKillVelocity=True, so the landing is predictable.
     pad = a pad design from the community maps, so players recognise it as a bouncer (never a block):
@@ -959,13 +1115,19 @@ def add_kicker(x: float, y: float, floor_z: float, target: list[float], apex: fl
         raise ValueError(f"pad must be one of {list(KICKER_PADS)} or 'none'")
     P = KICKER_PADS.get(style, {})
     stand = {"ring": P.get("recess", 0), "disc": P.get("height", 0), "pedestal": P.get("height", 0)}.get(style, 0)
+    x, y = d.snap(x), d.snap(y)  # the kicker stands on the middle of its pad, which is on the grid
+    twin = _same_way_up(d, "kicker", [x, y, floor_z], target[2])
+    if twin:
+        raise ValueError(twin)
     s0 = [x, y, floor_z + stand + 40]
     t0 = [target[0], target[1], target[2] + 40]
     top = max(s0[2], t0[2]) + apex
     vz = math.sqrt(2 * GRAVITY * (top - s0[2]))
     T = vz / GRAVITY + math.sqrt(2 * (top - t0[2]) / GRAVITY)
-    vel = [(t0[0] - s0[0]) / T, (t0[1] - s0[1]) / T, vz]
+    vel = [0.0, 0.0, vz] if keep_speed else [(t0[0] - s0[0]) / T, (t0[1] - s0[1]) / T, vz]
     els = [d.add("kicker", location=s0, target=list(target), velocity=[round(v, 2) for v in vel], apex=apex)]
+    if keep_speed:
+        els[0].params.update(keep_speed=True, time=round(T, 3))
     cx, cy = d.snap(x), d.snap(y)
     ancient = (d.default_texture or "").split(".")[0].lower() in ANCIENT_PACKAGES
     rim = pad_texture or P.get("rim", "")
@@ -999,7 +1161,13 @@ def add_kicker(x: float, y: float, floor_z: float, target: list[float], apex: fl
         els.append(d.add("light", location=[cx, cy, pad_top + 56], brightness=200, radius=6, hue=int(light_hue),
                          saturation=int(light_saturation)))
     h = math.hypot(*vel[:2])
-    return _added(*els) + f" (flight {T:.2f}s, horizontal {h:.0f}uu/s, apex {top - 40:.0f})"
+    f, note = detail.kick_flight(d, els[0]), ""
+    if not keep_speed and h < KICK_SPEED:
+        note += (f" WARNING: slower than running, an easy target: put the pad at least {KICK_SPEED * T:.0f} from the target, lower "
+                 "apex, or keep_speed=True")
+    if not f["ok"]:
+        note += f" WARNING: the player lands at {f['lands']}, not on the target" + (f"; bumps into something at {f['hit']}" if f["hit"] else "")
+    return _added(*els) + f" (flight {T:.2f}s, " + ("keeps the player's speed" if keep_speed else f"horizontal {h:.0f}uu/s") + f", apex {top - 40:.0f})" + note
 
 
 @mcp.tool()
@@ -1031,8 +1199,10 @@ def add_flag(team: int, x: float, y: float, floor_z: float, yaw: float = 0) -> s
     return _added(d.add("flag", location=[x, y, floor_z + 64], yaw=yaw, team=team))
 
 
-def _mirror_params(p: dict, mode: str, c: list[float]) -> dict:
+def _mirror_params(p: dict, mode: str, c: list[float], colours: bool = True) -> dict:
     p = json.loads(json.dumps(p))
+    if colours:
+        detail.swap_team_textures(p)  # red accents become blue ones
 
     def pt(v):
         v = list(v)
@@ -1062,6 +1232,10 @@ def _mirror_params(p: dict, mode: str, c: list[float]) -> dict:
         p["yaw"] = yaw(0)
     if "team" in p and int(p["team"]) in (0, 1):
         p["team"] = 1 - int(p["team"])
+        if p.get("team_light") and colours:  # base light changes colour with the team
+            p["hue"] = detail.TEAM_LIGHT[p["team"]][0]
+        if "ambient_hue" in p and p.get("team_light") and colours:
+            p["ambient_hue"] = detail.TEAM_LIGHT[p["team"]][0]
     if "points" in p:
         p["points"] = [rel(q + [0])[:2] for q in p["points"]]
     if "target" in p:
@@ -1079,7 +1253,8 @@ def _mirror_params(p: dict, mode: str, c: list[float]) -> dict:
     if "polytex" in p:  # copied asset mapping: reflect with the geometry (text on signs reads mirrored in mirror modes)
         for t in p["polytex"]:
             for k in ("origin", "u", "v"):
-                t[k] = rel(t[k])
+                if k in t:
+                    t[k] = rel(t[k])
     if "pit_bounds" in p:
         (a0, b0), (a1, b1) = p["pit_bounds"]
         q0, q1 = pt([a0, b0, 0]), pt([a1, b1, 0])
@@ -1131,7 +1306,10 @@ def mirror_map(mode: str = "mirror_x", center: list[float] | None = None, ids: l
     present = {(x.kind, _canon_params(x.params)) for x in d.elements}
     for e in src:
         np_ = _mirror_params(e.params, mode, c)
-        if (e.kind, _canon_params(np_)) in present:  # maps onto itself, or its mirror copy already exists
+        same = _mirror_params(e.params, mode, c, colours=False)
+        same.update({k: e.params[k] for k in ("team",) if k in e.params and e.kind in ("light", "zone")})
+        # maps onto itself (whatever its team colour), or its mirror copy already exists
+        if (e.kind, _canon_params(np_)) in present or (e.kind, _canon_params(same)) in present:
             skipped.append(e.id)
             continue
         if e.kind == "flag" and any(x.kind == "flag" and int(x.params.get("team", 0)) == np_["team"] for x in d.elements):
@@ -1140,7 +1318,13 @@ def mirror_map(mode: str = "mirror_x", center: list[float] | None = None, ids: l
         added.append(d.add(e.kind, **np_))
     # mirrored brushes keep their CSG order relative to each other (appended in the same order)
     save()
-    return f"Mirrored {len(added)} elements (#{added[0].id}-#{added[-1].id}){'; skipped (on the mirror plane / already present): ' + str(skipped) if skipped else ''}" if added else "Nothing mirrored"
+    alone = set()
+    for e in added:  # a red picture with no blue version would stay red in the blue base
+        for tex in {e.params.get("texture"), *(e.params.get("face_textures") or {}).values(), *(t.get("texture") for t in e.params.get("polytex") or [])}:
+            if tex and detail.swap_team_texture(tex) == tex and render3d.named_colour(ucc.GAME_DIR, tex):
+                alone.add(f"{tex} ({render3d.named_colour(ucc.GAME_DIR, tex)}, e.g. #{e.id})")
+    warn = f"; WARNING: no other-team version, now in both bases: {sorted(alone)}" if alone else ""
+    return warn[2:] + "; " * bool(warn) + f"Mirrored {len(added)} elements (#{added[0].id}-#{added[-1].id}){'; skipped (on the mirror plane / already present): ' + str(skipped) if skipped else ''}" if added else "Nothing mirrored"
 
 
 # ---------------------------------------------------------------- editing
@@ -1184,7 +1368,10 @@ def batch(operations: list[dict]) -> str:
     """Run many operations in one call. Each item: {"op": "<tool name>", ...that tool's arguments}.
     Allowed ops: add_box, add_corridor, add_cylinder, add_prism, add_ramp, add_stairs, add_zone_portal,
     add_hazard_pit, add_zone, add_light, add_player_start, add_flag, remove_elements, move_elements, update_element,
-    add_room, add_arc_corridor, add_window, add_puddle, add_kicker, add_teleporter, add_door_frame, add_stack.
+    add_room, add_arc_corridor, add_window, add_puddle, add_kicker, add_teleporter, add_door_frame, add_stack,
+    dress_room, add_light_fixture, add_pipe, add_ribs, add_relief, add_broken_bricks, add_grate_floor, add_low_platform,
+    add_bridge, add_lift, tint_base, add_team_emblem, shape_walls, add_alcove,
+    add_wall_panel.
     Stops at the first error and reports which operation failed (earlier ones are kept)."""
     out = []
     for n, op in enumerate(operations):
@@ -1335,6 +1522,10 @@ def build_map(filename: str = "", lighting: bool = True, paths: str = "define", 
     if covered:
         save()
         report["sky_steps_covered"] = covered
+    cleared = autofix.clear_portals(d)
+    if cleared:
+        save()
+        report["portals_on_faces"] = cleared
     best, vres, applied, history = autofix.autofix(d, max_fix_attempts if auto_fix else 0)
     vox = vres.get("vox")
     STATE["markers"] = {"paths": vox.leak_paths if vox else [], "points": vres.get("bad_points", [])}
@@ -1356,7 +1547,12 @@ def build_map(filename: str = "", lighting: bool = True, paths: str = "define", 
     res.pop("probe_results", None)
     if res.get("ok"):
         _built_registry(add=str(out))
-        res["problems"] = res.get("problems", []) + _lint(d) + unrbsp.walk_surface_problems(d, out)
+        res["problems"] = res.get("problems", []) + _lint(d) + unrbsp.walk_surface_problems(d, out) + unrbsp.missing_faces(d, out)
+        res["problems"] += unrbsp.portal_faces(out)
+        if not getattr(d, "base", None):
+            res["problems"] += tight.problems(out, [(e.params["location"], e.params["size"]) for e in d.elements if e.kind == "mover"])
+        if not getattr(d, "base", None):
+            res["problems"] += render3d.invisible_solid(d, out)
         try:
             tx = texalign.check_mapdoc(d, ucc.GAME_DIR, ucc.WORK, max_items=100000)
             split = _split_asset_textures(d, tx)  # prefabs copied with add_asset keep their source's alignment
@@ -1367,6 +1563,12 @@ def build_map(filename: str = "", lighting: bool = True, paths: str = "define", 
                 res["textures"]["from_copied_assets"] = split
         except Exception as ex:  # never fail a build over the texture report
             res["textures"] = {"error": str(ex)}
+        try:
+            if any(e.kind == "playerstart" for e in d.elements):
+                res["look"] = _look(out)
+                res["look"]["checks"] += rules.room_checks(detail.room_looks(d, lambda t: render3d.named(ucc.GAME_DIR, t)))
+        except Exception as ex:  # same for the look report
+            res["look"] = {"error": str(ex)}
     report["final_build"] = res
     return json.dumps(report, indent=1, default=str)
 
@@ -1968,6 +2170,139 @@ def _cover_sky_steps(d: MapDoc) -> list[str]:
         ([f"removed {len(old)} sky-step cover(s) no longer needed"] if old else [])
 
 
+def _clear_of(d: MapDoc, a, b) -> bool:
+    """True if a face plane of brush b has all of brush a on its outside (a lamp above a stair ramp doesn't overlap it)."""
+    la, pa = d.brush_polys(a)
+    V = np.array([v for p in pa for v in p.verts], float) + np.array(la, float)
+    lb, pb = d.brush_polys(b)
+    C = np.array([v for p in pb for v in p.verts], float).mean(0) + np.array(lb, float)
+    for p in pb:
+        w = np.array(p.verts, float) + np.array(lb, float)
+        n = np.cross(w[1] - w[0], w[2] - w[0])
+        n /= np.linalg.norm(n)
+        s = 1 if n @ (w[0] - C) >= 0 else -1
+        if (s * ((V - w[0]) @ n) >= -1).all():
+            return True
+    return False
+
+
+def _spot_taken(d: MapDoc, lo, hi, lanes) -> str:
+    """Why cover with the bounds lo..hi must not stand there, or ''."""
+    for x in d.elements:
+        r = {"playerstart": 64, "flag": 64, "kicker": PAD_CLEAR}.get(x.kind)
+        if r and abs(x.params["location"][2] - lo[2]) < 128:
+            q = np.array(x.params["location"], float)
+            if np.linalg.norm(np.maximum(0, np.maximum(lo - q, q - hi))[:2]) < r:
+                return f"on or beside {x.kind} #{x.id}: keep {r} clear"
+    door = detail.in_doorway(d, lo, hi, lanes)
+    return "" if door is None else (f"in the way in front of opening #{door}: players run there. Put it in a corner, beside the door "
+                                    "or against a pillar")
+
+
+LIFT_RAISED = 8  # the plate shows above the floor (pool lifts: 4-40 above it, or in a shaft)
+LIFT_TOPS = {"tech": ("ShaneChurch.Woodf2", "UTtech1.Base.metals5"), "ancient": ("ShaneChurch.Woodf2", "Ancient.Walls.Tilesa")}  # Acrony's deck
+
+
+def _same_way_up(d: MapDoc, kind: str, at, top_z: float, skip: int = -1) -> str:
+    """Another lift or pad doing the same job close by, or '' (CTF-Voltaic-v2: two lifts to one deck, two pads side by side)."""
+    sp = None
+    for x in d.elements:
+        if x.kind not in ("mover", "kicker") or x.id == skip:
+            continue
+        p = x.params
+        q = np.array(p["location"], float)
+        top = p["target"][2] if x.kind == "kicker" else p.get("jump_to") or q[2] + p["size"][2] / 2 + p["travel"]
+        dist = float(np.hypot(q[0] - at[0], q[1] - at[1]))
+        if x.kind == kind == "kicker" and dist < 600 and abs(q[2] - at[2]) < 128:
+            return f"kicker #{x.id} is only {dist:.0f} away: use one keep_speed pad between the two targets instead"
+        if x.kind == kind == "mover" and dist < 900 and abs(top - top_z) < 64 and abs(q[2] - at[2]) < 96:
+            sp = sp or detail.Space(d)
+            t = np.linspace(0, 1, 40)[:, None]
+            line = (1 - t) * np.array([[at[0], at[1], at[2] + 56]]) + t * np.array([[q[0], q[1], at[2] + 56]])
+            if (sp.state(line) == 1).all():
+                return f"lift #{x.id}, {dist:.0f} away in the same room, already leads to that level: keep one"
+    return ""
+
+
+def _layout_lint(d: MapDoc) -> list[str]:
+    """CTF-Voltaic-v2 review: doubled or invisible ways up, doors into walls, needless walls."""
+    out = []
+    for e in d.elements:
+        p = e.params
+        if e.kind == "mover":
+            q, h = p["location"], p["size"][2] / 2
+            floor = p.get("floor", q[2] + h)
+            twin = _same_way_up(d, "mover", [q[0], q[1], floor], p.get("jump_to") or q[2] + h + p["travel"], e.id)
+            if twin:
+                out.append(f"Doubled lift #{e.id} at {[round(v) for v in q]}: {twin}")
+            x = [q[0] - p["size"][0] / 2 - 8, q[0] + p["size"][0] / 2 + 8]
+            around = {detail.floor_texture(d, a, q[1], floor) for a in x} | {detail.floor_texture(d, a, q[1], floor + 4) for a in x}
+            if q[2] + h - floor < 4 and p.get("top_texture") in around:
+                out.append(f"Invisible lift #{e.id} at {[round(v) for v in q]}: flush with the floor and in its texture. Rebuild it with add_lift")
+        elif e.kind == "kicker":
+            twin = _same_way_up(d, "kicker", p["location"], p["target"][2], e.id)
+            if twin:
+                out.append(f"Doubled kicker #{e.id} at {[round(v) for v in p['location']]}: {twin}")
+    for i, at, depth in detail.cramped_mouths(d)[:6]:
+        out.append(f"Cramped: opening #{i} at {at} leads into a wall {depth} ahead: leave 320+ in front of it")
+    for i, at in detail.closed_routes(d)[:6]:
+        out.append(f"Closed route: wall #{i} at {at} blocks a gap players could run through (open above, floor on both sides). "
+                   "Remove it unless it breaks a long sightline, then use a pillar")
+    return out
+
+
+PAD_CLEAR = 144  # cover to the middle of a kicker (pad radius 80 + a player's width on each side)
+KICK_SPEED = 450  # slower sideways than this, a player who loses their own speed is an easy target (running 400, dodging 600)
+
+
+def _kicker_lint(d: MapDoc) -> list[str]:
+    """CTF-Voltaic review: slow, high arcs make bouncing players easy targets; one pad's landing deck was missing; a crate stood beside it."""
+    out, sp = [], None
+    cover = [(e, *_bounds_of(d, e)) for e in d.elements if e.kind == "brush"
+             and (str(e.params.get("group") or "").startswith("Prop_") or e.params.get("group") == "Stacks")]
+    for e in d.elements:
+        if e.kind != "kicker":
+            continue
+        sp = sp or detail.Space(d)
+        f, at = detail.kick_flight(d, e, sp), [round(v) for v in e.params["location"]]
+        if not e.params.get("keep_speed") and f["speed"] < KICK_SPEED:
+            out.append(f"Slow kicker #{e.id} at {at}: {f['speed']} uu/s sideways, {f['time']} s in the air, slower than running (400). "
+                       "Move the pad further from its target, lower apex, or keep_speed=True")
+        if not f["ok"]:
+            out.append(f"Kicker #{e.id} at {at} misses its target {e.params['target']}: lands at {f['lands']}"
+                       + (f", bumps into something at {f['hit']}" if f["hit"] else ""))
+        q = np.array(e.params["location"], float)
+        for c, lo, hi in cover:
+            if abs(lo[2] - q[2]) < 128 and np.linalg.norm(np.maximum(0, np.maximum(lo - q, q - hi))[:2]) < PAD_CLEAR:
+                out.append(f"Cover #{c.id} crowds kicker #{e.id} at {at}: keep {PAD_CLEAR} clear round the pad")
+                break
+    return out
+
+
+def _bounds_of(d: MapDoc, e) -> tuple:
+    loc, polys = d.brush_polys(e)
+    V = np.array([v for q in polys for v in q.verts], float) + np.array(loc, float)
+    return V.min(0), V.max(0)
+
+
+def _props_in_doorways(d: MapDoc) -> list[str]:
+    """CTF-Cenote-v2: jars on the corner between two doorways got in the way of players running through."""
+    out, lanes, seen = [], None, set()
+    for e in d.elements:
+        g = str(e.params.get("group") or "")
+        if e.kind != "brush" or not (g.startswith("Prop_") or g == "Stacks"):
+            continue
+        lanes = detail.doorways(d) if lanes is None else lanes
+        loc, polys = d.brush_polys(e)
+        V = np.array([v for q in polys for v in q.verts], float) + np.array(loc, float)
+        door = detail.in_doorway(d, V.min(0), V.max(0), lanes)
+        if door is not None and (g, door) not in seen:
+            seen.add((g, door))
+            out.append(f"Prop in the way: #{e.id} ({g}) at {[round(v) for v in loc]} stands in the running lane of opening #{door}. "
+                       "Move it to a corner, beside the door or against a pillar")
+    return out[:8]
+
+
 def _lint(d: MapDoc) -> list[str]:
     """Checks the engine can't report: spawns hovering over hazard pits, missing spawns/zones/lights."""
     out = []
@@ -1999,6 +2334,10 @@ def _lint(d: MapDoc) -> list[str]:
                        ">= 16uu or extend the carve past it")
     except Exception:
         pass
+    out += _props_in_doorways(d) + _kicker_lint(d) + _layout_lint(d)
+    for i, g, at, share in detail.carved_away(d)[:6]:
+        out.append(f"Solid #{i}{f' ({g})' if g else ''} at {at} is carved away ({share:.0%}): a carve later in the list removes it. "
+                   "Move it after that carve (reorder_elements) or build it after the room")
     # CTF-Slumgate: an invisible semisolid brush (fake-stairs ramp) over semisolid brushes is dropped from the BSP
     # (built map: no ramp collision -> step-up view jitter, top steps turned into holes). Solid add steps work.
     def _bbox(e):
@@ -2016,7 +2355,8 @@ def _lint(d: MapDoc) -> list[str]:
         rb = _bbox(r)
         if not rb:
             continue
-        under = [s.id for s in semis if (sb := _bbox(s)) and all(sb[0][i] < rb[1][i] and rb[0][i] < sb[1][i] for i in range(3))]
+        under = [s.id for s in semis if (sb := _bbox(s)) and all(sb[0][i] < rb[1][i] and rb[0][i] < sb[1][i] for i in range(3))
+                 and not _clear_of(d, s, r)]
         if under:
             out.append(f"Fake-stairs ramp #{r.id} (invisible semisolid) overlaps semisolid brush(es) #{', #'.join(map(str, under[:6]))}"
                        f"{' ...' if len(under) > 6 else ''} - UE1 drops the ramp from the BSP, players walk the steps (view "
@@ -2055,6 +2395,589 @@ def _lint(d: MapDoc) -> list[str]:
     return out
 
 
+# ---------------------------------------------------------------- detail (detail.py)
+def _put(items: list) -> list:
+    d = doc()
+    return [d.add(k, **p) for k, p in items]
+
+
+def _brief(els: list, note: str = "") -> str:
+    save()
+    if not els:
+        return "Nothing added" + (f": {note}" if note else "")
+    n: dict[str, int] = {}
+    for e in els:
+        g = e.params.get("group") or e.kind
+        n[g] = n.get(g, 0) + 1
+    return (f"Added #{els[0].id}-#{els[-1].id}: " + ", ".join(f"{v} {k}" for k, v in n.items())
+            + (f" | {note}" if note else ""))
+
+
+def _team(team) -> int | None:
+    if team in (None, -1, ""):
+        return None
+    if int(team) not in (0, 1):
+        raise ValueError("team must be 0 (red), 1 (blue) or empty")
+    return int(team)
+
+
+@mcp.tool()
+def dress_room(ids: list[int], theme: str = "", walls: list[str] | None = None, ceiling: str = "beams",
+               fixtures: str = "auto", spacing: float = 384, wainscot_height: float = 112, team: int | None = None,
+               brightness: int = 150, light_hue: int = 32, light_saturation: int = 180) -> str:
+    """Finish carved rooms so they look built, not generated: layered walls, a structured ceiling, lights with a visible
+    source. ids = rooms (add_room / add_box / add_prism / add_cylinder carves). Run it after ALL carves, doors, frames,
+    stairs and platforms: it samples the geometry, so trims stop at openings and beams stop at columns.
+    walls: any of 'pilasters' (under the beam ends), 'plinth' (16 high), 'wainscot' (lower wall in a second material
+    with a bevelled belt on top, Anvil), 'belt' (only the band), 'cornice'; walls that aren't vertical: 'batter' (leaning
+    base, Iztac / Command; replaces plinth and belt), 'corbel' (courses stepping out under the ceiling) or 'cant' (sloped wall top
+    like an attic or vault, Nuance99 / Acrony; both replace the cornice, rooms 320+ high). Trims follow the bays and alcoves of
+    shape_walls / add_alcove, so shape the walls first. Default: pilasters, plinth, belt, cornice.
+    ceiling: 'beams' | 'grid' | 'coffers' (recessed cells; needs rock above) | 'truss' (beams with diagonal braces,
+    Acrony) | 'none'. Sky and low ceilings are left alone. fixtures: 'auto' (by theme) | 'recessed' | 'lamp' | 'strip' |
+    'diamond' (light cut into the wall, Nuance99) | 'torch' (Iztac) | 'none'. team=0/1 tints the lights red / blue;
+    mirror_map swaps the colour; it also turns the belt / pilasters into the team's colour (theme dependent) and hangs up to two
+    framed team emblems. Use it in the flag room and the rooms next to it, and tint_base for the lights already there. VARY it: different rooms want different ceilings and wall parts; leave some calm."""
+    d = doc()
+    els, notes = [], []
+    parts = ["pilasters", "plinth", "belt", "cornice"] if walls is None else list(walls)
+    bad = set(parts) - {"pilasters", "plinth", "wainscot", "belt", "cornice", "batter", "corbel", "cant"}
+    if bad:
+        raise ValueError(f"unknown wall parts {sorted(bad)}")
+    if ceiling not in (*detail.CEILINGS, "none"):
+        raise ValueError(f"ceiling must be one of {(*detail.CEILINGS, 'none')}")
+    tm = _team(team)
+    rooms = [detail.Room(d, i) for i in ids]
+    for room in rooms:
+        T = detail.theme_of(d, theme, room.wall_texture, tm)
+        fx = T["fixture"] if fixtures == "auto" else fixtures
+        detail.fits(T, fx, *parts)
+        cols = None
+        if "cant" in parts:  # before the beams, which then end at the slope
+            els += _put(detail.wall_trim(d, room, T, ["cant"], _tex_size))
+        if ceiling != "none":
+            try:
+                got, info = detail.ceiling(d, room, T, ceiling, _tex_size, spacing=min(spacing, 384), brightness=brightness,
+                                           hue=light_hue, saturation=light_saturation, team=tm)
+                els += _put(got)
+                k = info["axis"]
+                cols = {i: [(c - w.mid[1 - k]) * w.a[1 - k] for c in info["lines"]] for i, w in enumerate(room.walls)
+                        if abs(w.n[k]) > 0.999}
+            except ValueError as ex:
+                notes.append(f"ceiling left alone: {ex}")
+        els += _put(detail.wall_trim(d, room, T, [p for p in parts if p != "cant"], _tex_size, wainscot_height, spacing, cols))
+        if tm is not None:  # emblems on the widest free walls, not all in a row
+            sp, size = detail.Space(d), 128 if room.height >= 400 else 96
+            z = room.z0 + (wainscot_height + 48 if {"belt", "wainscot"} & set(parts) else 104) + size / 2
+            spots = []
+            if z + size / 2 + 48 < room.z1:
+                panels = [e.params["location"] for e in d.elements if e.kind == "brush" and e.params.get("group") == "DetailPanel"]
+                for w in room.walls_at(z - size / 2 - 8, z + size / 2 + 8):
+                    for a, b in w.runs(sp, z - size / 2 - 8, z + size / 2 + 8, 64, size + 64, floor=room.z0):
+                        if any(math.dist(w.at((a + b) / 2, 0, z)[:2], q[:2]) < 320 for q in panels):
+                            continue  # a picture hangs there already
+                        spots.append((min(b - a, 512), w, round((a + b) / 8) * 4))
+            used = []
+            for _, w, u in sorted(spots, key=lambda q: -q[0]):
+                if len(used) < 2 and all(x is not w for x in used):
+                    used.append(w)
+                    els += _put(detail.emblem(w, u, z, size, T, _tex_size, tm))
+        if fx != "none":
+            sp = detail.Space(d)
+            tall = {"torch": 56, "diamond": 144, "strip": 96}.get(fx, 72)
+            wide = {"torch": 32, "diamond": 32, "strip": 16}.get(fx, T["wall_light"][1] + 24)
+            low = room.z0 + (wainscot_height + 40 if {"belt", "wainscot"} & set(parts) else 96)
+            z = max(low + tall / 2, room.z0 + 152)
+            lit = [e.params["location"] for e in d.elements if e.kind == "light" and abs(e.params["location"][2] - z) < 120
+                   and e.params.get("radius", 99) <= 20]
+            if z + tall / 2 + 40 < room.z1:
+                for w in room.walls_at(z - tall / 2, z + tall / 2):
+                    for a, b in w.runs(sp, z - tall / 2, z + tall / 2, 32, wide + 32, floor=room.z0):
+                        if b - a < 160 and w.length > 256:
+                            continue
+                        n = max(1, round((b - a) / 512))
+                        for i in range(n):
+                            u = round((a + (b - a) * (i + .5) / n) / 4) * 4
+                            at = w.at(u, 32, z)
+                            if any(math.dist(at[:2], q[:2]) < 224 for q in lit):
+                                continue  # a niche, panel or fixture next to it lights this piece already
+                            lit.append(at)
+                            els += _put(detail.wall_light(w, u, z, fx, T, _tex_size, brightness, 18, light_hue,
+                                                          light_saturation, tm))
+    return _brief(els, "; ".join(notes))
+
+
+@mcp.tool()
+def shape_walls(ids: list[int], pattern: str = "bays", depth: float = 48, bay: float = 256, pier: float = 64,
+                top: float | None = None, seed: int = 0, points: list[list[float]] | None = None, texture: str = "auto",
+                lights: bool = True, theme: str = "", team: int | None = None) -> str:
+    """Give flat room walls depth, so rooms don't look like boxes. Carves recesses into the rock behind the walls of rooms
+    (add_room / add_box / add_prism); openings, stairs, cover and thin walls are left alone. Run after doors, stairs and
+    platforms, BEFORE dress_room (its trims and lamps follow the bays).
+    pattern: 'bays' = buttressed bays with splayed sides, wider in the middle (Anvil, Acrony); 'arches' = shallow blind arches
+    from the floor (Iztac); 'niches' = lit wall niches above the floor (Anvil, Closer); 'band' = long horizontal recess above
+    head height; 'mixed' = bays of different width, depth and height by seed (Acrony's broken-up walls).
+    depth 32-64 (never over 96: hiding places), bay = target width, pier = buttress width, top = recess height above the
+    floor (default about 70% of the room). points = [[x,y], ...] near the walls to shape (default all). texture = material
+    of the recess walls ('auto' = the theme's recess texture for bays / band, '' = same as the wall). Use different patterns in different rooms, and leave some
+    walls flat."""
+    if not 16 <= depth <= 96:
+        raise ValueError("depth must be 16-96: deeper recesses are hiding places (use add_alcove for real extra space)")
+    d = doc()
+    tm = _team(team)
+    els, flat = [], []
+    for i in ids:
+        room = detail.Room(d, i)
+        only = None
+        if points:
+            only = sorted({min(range(len(room.walls)), key=lambda k: abs(
+                (p[0] - room.walls[k].mid[0]) * room.walls[k].n[0] + (p[1] - room.walls[k].mid[1]) * room.walls[k].n[1])
+                + max(0, abs((p[0] - room.walls[k].mid[0]) * room.walls[k].a[0]
+                             + (p[1] - room.walls[k].mid[1]) * room.walls[k].a[1]) - room.walls[k].length / 2)) for p in points})
+        got, spots = detail.shape_walls(d, room, pattern, depth, bay, pier, top, seed + i, only, texture, tm)
+        if not got:
+            flat.append(i)
+        els += _put(got)
+        if lights and spots:
+            T = detail.theme_of(d, theme, room.wall_texture, tm)
+            for w, u, z in spots:
+                els += _put(detail.wall_light(w, u, z, "torch" if T["name"] == "ancient" else "lamp", T, _tex_size, 110, 12,
+                                              32, 180, tm))
+    return _brief(els, f"no free wall with enough rock behind it in {['#%d' % i for i in flat]}" if flat else "")
+
+
+@mcp.tool()
+def add_alcove(room: int, at: list[float], width: float = 384, depth: float = 128, height: float = 256, shape: str = "octagon",
+               sill: float = 0, texture: str = "") -> str:
+    """Extra space growing out of a room's wall, so the floor plan isn't one rectangle: half-octagon or box bay (Iztac, Nuance99),
+    'round' apse, 'wedge'. room = id of the carve, at = [x,y] near the wall. Depth 64-192 with a mouth at least 1.5 x as wide
+    (no hiding pocket); height = the room's height or 16+ lower. Good for a flag stand, a window, a light, a kicker or a stair
+    foot. sill > 0 raises its floor (<= 16 to walk in, or 128+ as a display niche)."""
+    if width < 1.5 * depth and sill < 128:
+        raise ValueError("the mouth must be at least 1.5 x the depth, or it becomes a hiding pocket")
+    if not (0 <= sill <= 16 or sill >= 128):
+        raise ValueError("sill: 0-16 (walk in) or 128+ (out of reach)")
+    d = doc()
+    return _brief(_put(detail.alcove(d, detail.Room(d, room), at, width, depth, height, shape, sill, texture)))
+
+
+@mcp.tool()
+def tint_base(team: int, reach: float = 0.35, saturation: int = 140, ambient: int | None = None,
+              replace: dict | None = None) -> str:
+    """Give a base its team colour: tints the lights that are already there red (team 0) or blue (1), strongest at the flag and
+    fading out towards the middle, plus the ambient light of the zones there. Every CTF map needs it: players must see at a
+    glance whose base they are in. reach = share of the way from this flag to the enemy flag (before mirroring: to the map
+    centre x 2) that gets tinted. saturation at the flag: 0 = pure colour, 255 = white; 120-170 = a clear but natural hue.
+    Light with its own strong other colour (slime, lava, kicker pads) is kept. ambient = ambient brightness for the base's
+    zones (e.g. 8-16). replace = {"old texture": "red or blue texture"} swaps accent textures on brushes in the same area,
+    e.g. {"RainFX.Rtrim1b": "RainFX.TStepRed"}; red/blue pairs: detail.TEAM_PAIRS (RainFX Twall / TStep / Caution,
+    SGTech1 pillarCROSS, the CTF package's emblem walls). Call it before mirror_map: the copy gets the other colour."""
+    d = doc()
+    tm = _team(team)
+    if tm is None:
+        raise ValueError("team must be 0 (red) or 1 (blue)")
+    fl = {int(e.params.get("team", 0)): np.array(e.params["location"], float) for e in d.elements if e.kind == "flag"}
+    if tm not in fl:
+        raise ValueError(f"add the {'blue' if tm else 'red'} flag first")
+    own = fl[tm][:2]
+    axis = (fl[1 - tm][:2] if 1 - tm in fl else -own) - own
+    if np.linalg.norm(axis) < 512:
+        raise ValueError("the flags are too close together (or the flag stands on the map centre)")
+
+    def share(at) -> float:
+        return float((np.array(at[:2], float) - own) @ axis / (axis @ axis))
+    hue, n, kept, zones, tex = detail.TEAM_LIGHT[tm][0], 0, 0, 0, 0
+    for e in d.elements:
+        at = e.params.get("location")
+        if at is None or share(at) > reach:
+            continue
+        if e.kind == "light" and not e.params.get("team_light"):
+            h, s = int(e.params.get("hue", 0)), int(e.params.get("saturation", 255))
+            if s < 100 and min(abs(h - hue), 255 - abs(h - hue)) > 30:
+                kept += 1
+                continue
+            fade = max(0.0, share(at) / reach)
+            e.params.update(hue=hue, saturation=round(saturation + (215 - saturation) * fade ** 2), team=tm, team_light=True)
+            n += 1
+        elif e.kind == "zone" and (ambient or e.params.get("ambient_brightness")) and e.params.get("type", "normal") == "normal":
+            e.params.update(ambient_hue=hue, ambient_saturation=saturation, team=tm, team_light=True)
+            if ambient:
+                e.params["ambient_brightness"] = int(ambient)
+            zones += 1
+        elif e.kind == "brush" and replace:
+            low = {k.lower(): v for k, v in replace.items()}
+            before = json.dumps(e.params)
+            for k in ("texture",):
+                e.params[k] = low.get(str(e.params.get(k)).lower(), e.params.get(k))
+            if e.params.get("face_textures"):
+                e.params["face_textures"] = {k: low.get(str(v).lower(), v) for k, v in e.params["face_textures"].items()}
+            for t in e.params.get("polytex") or []:
+                t["texture"] = low.get(str(t.get("texture")).lower(), t.get("texture"))
+            tex += json.dumps(e.params) != before
+    save()
+    return (f"Tinted {n} lights and {zones} zones {'blue' if tm else 'red'}; {tex} brushes retextured"
+            + (f"; {kept} lights with their own colour kept" if kept else ""))
+
+
+@mcp.tool()
+def add_wall_panel(center: list[float], facing: float, kind: str = "", width: float = 128, height: float = 0, texture: str = "",
+                   theme: str = "", hue: int = 160, saturation: int = 120, team: int | None = None) -> str:
+    """Framed wall panel that says what kind of place this is. center = [x,y,z] on the wall, facing = where it looks. kind by style:
+    tech: 'screen', 'screen_green', 'screen_red', 'controls', 'machine', 'vent'; industrial: 'gauges', 'dials', 'monitor', 'vent',
+    'wiring'; ancient: 'mask', 'disc', 'rose_window', 'stained_glass', 'stained_glass_red', 'tracery'. In a base pass
+    team=0/1: stained glass then shows the team's glowing sign and mirror_map swaps it (stained_glass_red has no blue version: neutral areas only). Screens and
+    stained glass glow (hue / saturation of their light). height 0 = from the texture's proportions. Good in the bays of
+    shape_walls and in alcoves; 3-6 per base, not on every wall.
+    Place them before dress_room."""
+    d = doc()
+    T = detail.theme_of(d, theme)
+    kinds = detail.WALL_PANELS[T["name"]]
+    if kind not in kinds and not texture:
+        raise ValueError(f"{T['name']} panels: {list(kinds)}")
+    tex, glows = kinds.get(kind, [texture, False])
+    if kind == "stained_glass" and team is not None and not texture:
+        tex = ("CTF.Glass.Tglass_R", "CTF.Glass.Tglass_B")[_team(team)]
+    tex = texture or tex
+    su, sv = _tex_size(tex)
+    h = height or round(width * sv / su / 8) * 8
+    w = _wall_at(center, facing)
+    X, Y = width / 2 + 12, h / 2 + 12
+    P = np.array([w.at(u, s, center[2] + z) for u in np.linspace(-X + 1, X - 1, 5) for z in np.linspace(-Y + 1, Y - 1, 5) for s in (-3, 9)])
+    st = detail.Space(d).state(P).reshape(-1, 2)
+    if (st[:, 0] == 1).any() or (st[:, 1] != 1).any():
+        raise ValueError(f"the panel needs a flat, free piece of wall {2 * X:.0f} x {2 * Y:.0f} (place panels before dress_room)")
+    if any(e.kind == "brush" and e.params.get("group") == "DetailFixture" and abs(e.params["location"][2] - center[2]) < Y + 24
+           and math.dist(e.params["location"][:2], center[:2]) < X + 24 for e in d.elements):
+        raise ValueError("a torch or lamp hangs there: place panels before dress_room, which then keeps clear of them")
+    return _brief(_put(detail.wall_panel(w, 0, center[2], width, h, tex, glows, T, _tex_size, hue, saturation, _team(team))))
+
+
+@mcp.tool()
+def add_team_emblem(center: list[float], facing: float, team: int, size: float = 128, theme: str = "", texture: str = "") -> str:
+    """Framed wall panel with the team's symbol, lit in the team colour. center = [x,y,z] on the wall surface, facing = direction
+    it looks. Good over the flag, above base entrances and where routes split. mirror_map makes the other team's copy.
+    texture: one of the stock CTF package's walls, e.g. 'CTF.SkyCity.Sdav_red' (default by theme)."""
+    d = doc()
+    tm = _team(team)
+    if tm is None:
+        raise ValueError("team must be 0 (red) or 1 (blue)")
+    T = detail.theme_of(d, theme, "", tm)
+    if texture:
+        T["emblem"] = texture
+    w = _wall_at(center, facing)
+    h = size / 2 + 8
+    P = np.array([w.at(u, s, center[2] + z) for u in (-h + 1, 0, h - 1) for z in (-h + 1, 0, h - 1) for s in (-3, 9)])
+    st = detail.Space(d).state(P).reshape(9, 2)
+    if (st[:, 0] == 1).any() or (st[:, 1] != 1).any():
+        raise ValueError("the panel needs a flat, free piece of wall (center on its surface, facing into the room)")
+    return _brief(_put(detail.emblem(w, 0, center[2], size, T, _tex_size, tm)))
+
+
+def _wall_at(center, facing: float) -> "detail.Wall":
+    return detail.Wall((float(center[0]), float(center[1])), facing, 64.0)
+
+
+@mcp.tool()
+def add_light_fixture(center: list[float], facing: float = 0, style: str = "recessed", theme: str = "",
+                      brightness: int = 150, radius: int = 20, hue: int = 32, saturation: int = 180,
+                      team: int | None = None) -> str:
+    """Light with a visible source. Wall styles: center = [x,y,z] ON the wall surface, facing = direction the wall looks
+    into the room (deg): 'recessed' (framed niche, Anvil), 'lamp' (surface box), 'strip' and 'diamond' (light cut into
+    the wall, Nuance99), 'torch' (bracket and flame, Iztac; warm hue ~20-32, saturation ~100). 'ceiling' = lamp box under
+    a ceiling, z = ceiling height; 'brazier' = hanging fire bowl, same z. Style rule: torch and brazier are for temples and castles,
+    recessed / lamp / strip / ceiling for tech and industrial maps; 'diamond' fits both. team=0/1: red / blue tint that mirror_map swaps."""
+    d = doc()
+    T = detail.theme_of(d, theme)
+    tm = _team(team)
+    detail.fits(T, "ceiling lamp" if style == "ceiling" else style)
+    if style == "brazier":
+        st = detail.Space(d).state(np.array([[center[0], center[1], center[2] - v] for v in range(8, 800, 8)]))
+        floor = center[2] - 8 * (int(np.argmax(st != 1)) + 1) if (st != 1).any() else None
+        got = detail.brazier(center[:2], center[2], T, _tex_size, brightness, hue, min(saturation, 120), tm, floor)
+        if not got:
+            raise ValueError("the ceiling is too low for a hanging brazier (its bottom must stay 176 above the floor)")
+        return _brief(_put(got))
+    if style == "ceiling":
+        _, w, h = T["ceiling_light"]
+        if round(facing / 90) % 2:
+            w, h = h, w
+        return _brief(_put(detail.ceiling_light(center[:2], center[2], w, h, T, _tex_size, brightness, hue, saturation, tm)))
+    w = _wall_at(center, facing)
+    sp = detail.Space(d)
+    st = sp.state(np.array([w.at(0, -3 if style in ("torch", "lamp") else -12, center[2]), w.at(0, 6, center[2])]))
+    if st[0] == 1 or st[1] != 1:
+        raise ValueError("center must lie on a wall surface, with `facing` pointing from the wall into the room")
+    return _brief(_put(detail.wall_light(w, 0, center[2], style, T, _tex_size, brightness, radius, hue, saturation, tm)))
+
+
+@mcp.tool()
+def add_pipe(points: list[list[float]], radius: float = 16, joint: float = 256, hangers: bool = True, texture: str = "",
+             count: int = 1, gap: float = 12, theme: str = "") -> str:
+    """Pipe run near a ceiling or along a wall (DM-Closer): octagonal, mitred 90 deg bends, collars every `joint` uu,
+    straps up to the ceiling. points = [x,y,z] centre line, every segment parallel to an axis. Start and end it at a wall
+    (or bend it into the ceiling) so it goes somewhere. count > 1 = parallel pipes of decreasing size beside it
+    (straight runs only). Keep it above head height (z >= floor + 160) on routes."""
+    d = doc()
+    T = detail.theme_of(d, theme)
+    detail.fits(T, "pipe")
+    sp = detail.Space(d)
+    if count > 1 and (len(points) != 2 or abs(points[0][2] - points[1][2]) > 1e-6):
+        raise ValueError("count > 1 needs one straight horizontal run (2 points)")
+    items, notes = [], []
+    k = 1 if count > 1 and abs(points[1][0] - points[0][0]) > abs(points[1][1] - points[0][1]) else 0
+    off, r = 0.0, float(radius)
+    for i in range(int(count)):
+        pts = [list(p) for p in points]
+        for p in pts:
+            p[k] += round(off)
+        got, nt = detail.pipe(sp, pts, r, T, _tex_size, joint, hangers, texture)
+        items += got
+        notes += nt
+        nr = max(6.0, round(r * 0.75))
+        off += r + nr + gap
+        r = nr
+    return _brief(_put(items), "; ".join(notes))
+
+
+@mcp.tool()
+def add_ribs(start: list[float], end: list[float], floor_z: float, width: float, height: float, spacing: float = 256,
+             style: str = "chamfer", thickness: float = 24, depth: float = 24, lights: bool = True, theme: str = "",
+             brightness: int = 150, hue: int = 32, saturation: int = 180, team: int | None = None) -> str:
+    """Portal frames along a passage (CTF-Anvil's metal beams): start / end [x,y], floor_z, width and height as in
+    add_corridor (X or Y passages). Ribs take `thickness` from each side and the top and are `depth` long; they are
+    skipped where a side opening or another solid is in the way. lights = ceiling lamps between the ribs."""
+    d = doc()
+    T = detail.theme_of(d, theme)
+    if T["name"] == "ancient":
+        thickness, depth = max(thickness, 32), max(depth, 40)  # stone, not sheet metal
+    got, n, cw = detail.ribs(detail.Space(d), start, end, floor_z, width, height, spacing, style, thickness, depth, T,
+                             _tex_size, lights, brightness, hue, saturation, _team(team))
+    return _brief(_put(got), f"{n} ribs, {cw:.0f} clear width" + ("" if cw >= 192 else " (narrow for a main route)"))
+
+
+@mcp.tool()
+def add_relief(center: list[float], facing: float = 0, design: str = "skull", width: float = 192, height: float = 224,
+               depth: float = 16, glow: bool = False, texture: str = "", theme: str = "", hue: int = 0, saturation: int = 255,
+               team: int | None = None) -> str:
+    """Sculpted landmark on a wall or a big pillar, like the carved face on CTF-Iztac's central pillar. center = [x,y,z] on
+    the wall surface, facing = direction it looks. design: 'skull' (raised, sunken eyes), 'fangs' (Iztac-like carved
+    face), 'chevrons', 'sunburst'. glow=True lights the carved parts from inside (Nuance99); team tints it. One or two per
+    base, at eye-catching spots (over the flag, on the mid pillar): a landmark, not wallpaper."""
+    d = doc()
+    T = detail.theme_of(d, theme)
+    detail.fits(T, design)
+    return _brief(_put(detail.relief(_wall_at(center, facing), detail.Space(d), 0.0, center[2], width, height, design, depth,
+                                     T, _tex_size, glow, texture, 120, hue, saturation, _team(team))))
+
+
+@mcp.tool()
+def add_broken_bricks(center: list[float], facing: float, floor_z: float, width: float = 320, height: float = 192,
+                      brick: list[float] | None = None, density: float = 0.5, depth: float = 16, seed: int = 0,
+                      rubble: bool = True, texture: str = "", theme: str = "") -> str:
+    """Damaged brickwork (CTF-Iztac): bricks missing from a running-bond patch of the wall, densest in its middle, a few
+    pushed out, loose ones on the floor (16 high: players step over them). center = [x,y,z] on the wall surface. brick =
+    [width, height] - match the wall texture's bricks (default [64, 32]). For old stone or brick walls, 2-4 per base."""
+    d = doc()
+    T = detail.theme_of(d, theme)
+    if T["name"] == "tech":
+        raise ValueError("broken bricks need a brick or stone wall: use them on ancient or industrial maps")
+    w = _wall_at(center, facing)
+    wall = texture or _wall_texture_at(d, list(w.at(0, 8, center[2])))
+    return _brief(_put(detail.broken_bricks(w, detail.Space(d), 0.0, center[2], width, height, brick or [64, 32], density,
+                                            depth, seed, T, wall, floor_z, rubble)))
+
+
+@mcp.tool()
+def add_grate_floor(min_xy: list[float], max_xy: list[float], floor_z: float, depth: float = 48, texture: str = "",
+                    glow: bool = True, hue: int = 32, saturation: int = 180, team: int | None = None, theme: str = "") -> str:
+    """See-through mesh in the floor over a shallow lit shaft (CTF-Anvil, DM-Closer). Solid to walk on, flush with the
+    floor, no change to movement. Needs `depth` + 16 of rock below the floor."""
+    d = doc()
+    T = detail.theme_of(d, theme)
+    detail.fits(T, "grate")
+    c, s = _box_minmax([*min_xy, floor_z - depth], [*max_xy, floor_z])
+    lo, hi = [c[i] - s[i] / 2 for i in range(3)], [c[i] + s[i] / 2 for i in range(3)]
+    G = np.array([(x, y, z) for x in np.linspace(lo[0] - 8, hi[0] + 8, 7) for y in np.linspace(lo[1] - 8, hi[1] + 8, 7)
+                  for z in (floor_z - depth - 12, floor_z - 4, floor_z + 8)])
+    st = detail.Space(d).state(G).reshape(49, 3)
+    if (st[:, :2] == 1).any() or (st[:, 2] != 1).any():
+        raise ValueError("The area must be plain open floor with solid rock below it (depth + 16)")
+    f = 8
+    items = [detail.box(lo, hi, "subtract", T["relief"], "DetailGrate"),
+             detail.box([lo[0] + f, lo[1] + f, floor_z - 8], [hi[0] - f, hi[1] - f, floor_z], "semisolid", texture or T["grate"],
+                        "DetailGrate", poly_flags=mapgen.PF_MASKED | PF_TWOSIDED)]
+    for a, b in (((lo[0], lo[1]), (hi[0], lo[1] + f)), ((lo[0], hi[1] - f), (hi[0], hi[1])),
+                 ((lo[0], lo[1] + f), (lo[0] + f, hi[1] - f)), ((hi[0] - f, lo[1] + f), (hi[0], hi[1] - f))):
+        items.append(detail.box([*a, floor_z - 8], [*b, floor_z], "semisolid", T["trim"], "DetailGrate", tex_scale=0.25))
+    if glow:
+        nx, ny = max(1, round(s[0] / 256)), max(1, round(s[1] / 256))
+        items += [detail.light((lo[0] + s[0] * (i + .5) / nx, lo[1] + s[1] * (j + .5) / ny, floor_z - depth / 2 - 8), 120, 10,
+                               hue, saturation, _team(team)) for i in range(nx) for j in range(ny)]
+    return _brief(_put(items))
+
+
+@mcp.tool()
+def add_low_platform(min_xy: list[float], max_xy: list[float], floor_z: float, tiers: int = 1, step: float = 16,
+                     tread: float = 48, corner: float = 64, texture: str = "", edge_texture: str = "", theme: str = "") -> str:
+    """Low stepped platform (CTF-Anvil): small height variation that never gets in the way - every edge is a step players
+    walk over (step <= 16). tiers 1-3, each `tread` further in, chamfered corners. Breaks up big flat floors, marks the flag
+    or a room's centre. A flag or spawn on it must be raised by tiers * step."""
+    if not 8 <= step <= 16 or not 1 <= tiers <= 3:
+        raise ValueError("step must be 8-16 (walked over without a jump) and tiers 1-3")
+    d = doc()
+    T = detail.theme_of(d, theme)
+    x0, y0, x1, y1 = (d.snap(v) for v in (*min_xy, *max_xy))
+    if min(x1 - x0, y1 - y0) - 2 * tread * (tiers - 1) < 96:
+        raise ValueError("the top tier would be under 96 wide")
+    on = [e.id for e in d.elements if e.kind in ("playerstart", "flag") and x0 - 20 < e.params["location"][0] < x1 + 20
+          and y0 - 20 < e.params["location"][1] < y1 + 20 and 0 <= e.params["location"][2] - floor_z < 80]
+    top = texture or _floor_texture_at(d, [(x0 + x1) / 2, (y0 + y1) / 2, floor_z + 16])
+    edge = edge_texture or T["trim"]
+    items = []
+    for i in range(int(tiers)):
+        t = i * tread
+        out = [tuple(p) for p in _round_outline(x0 + t, y0 + t, x1 - t, y1 - t, "chamfer" if corner else "square",
+                                                max(16, corner - t / 2), 1)]
+        z = floor_z + i * step
+        items.append(detail.slab(out, z, z + step, "add", edge, "DetailPlatform", face_textures={"top": top},
+                                 tex_scale=1.0))
+    return _brief(_put(items), f"top at z={floor_z + tiers * step:.0f}"
+                  + (f"; WARNING: raise #{on} by up to {tiers * step:.0f} (they stand here)" if on else ""))
+
+
+def _floor_texture_at(d: MapDoc, pt) -> str:
+    for e in reversed(d.elements):
+        if e.kind == "brush" and e.params.get("csg") == "subtract" and e.params.get("shape") in ("box", "prism"):
+            loc, polys = d.brush_polys(e)
+            vs = [mapgen.add(loc, v) for poly in polys for v in poly.verts]
+            if all(min(v[i] for v in vs) <= pt[i] <= max(v[i] for v in vs) for i in range(3)):
+                return (e.params.get("face_textures") or {}).get("bottom") or e.params.get("texture") or d.default_texture
+    return d.default_texture
+
+
+@mcp.tool()
+def add_bridge(start: list[float], end: list[float], z: float, width: float = 256, deck: str = "plate", edge: str = "kerb",
+               struts: bool = True, theme: str = "") -> str:
+    """Bridge / upper walkway with a readable structure (CTF-Acrony): deck, side girders, cross beams, diagonal struts to
+    the walls it lands on. start / end = [x,y] on the walls (X or Y runs), z = walking height (32 deep below it: keep
+    >= 160 clear underneath). deck: 'plate' | 'grate' (see-through). edge: 'kerb' (12 high, can be dodged off) | 'rail'
+    (48 high) | 'none'. Both ends must connect to floor at that height, or give it stairs / a lift / a kicker."""
+    if deck not in ("plate", "grate") or edge not in ("kerb", "rail", "none"):
+        raise ValueError("deck: plate | grate; edge: kerb | rail | none")
+    if width < 128:
+        raise ValueError("bridges are >= 128 wide (192+ on main routes)")
+    d = doc()
+    T = detail.theme_of(d, theme)
+    if deck == "grate":
+        detail.fits(T, "grate")
+    a, b = [d.snap(v) for v in start[:2]], [d.snap(v) for v in end[:2]]
+    sp = detail.Space(d)
+    got = detail.bridge(a, b, z, width, T, _tex_size, deck, edge, struts, sp)
+    line = np.array([[a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, 0] for t in np.linspace(.05, .95, 19)])
+    note = []
+    if (sp.state(line + [0, 0, z + 60]) != 1).any():
+        note.append("WARNING: something solid stands in the walkway")
+    if (sp.state(line + [0, 0, z - 32 - 150]) != 1).mean() > .5 and (sp.state(line + [0, 0, z - 48]) == 1).all():
+        note.append("WARNING: less than 150 clear underneath")
+    return _brief(_put(got), "; ".join(note))
+
+
+LIFT_SOUNDS = {"tech": {"Opening": "DoorsMod.General.mlift7start", "Opened": "DoorsMod.General.mlift7end",
+                        "Closing": "DoorsMod.General.mlift7start", "Closed": "DoorsMod.General.mlift7end",
+                        "MoveAmbient": "DoorsMod.General.mlift7loop"},
+               "ancient": {"Opening": "DoorsAnc.Wood.wlift60S", "MoveAmbient": "DoorsAnc.Wood.wdloop24"}}
+
+
+@mcp.tool()
+def add_lift(min_xy: list[float], max_xy: list[float], floor_z: float, top_z: float, move_time: float = 0,
+             stay_time: float = 1.0, texture: str = "", top_texture: str = "", sounds: bool = True, theme: str = "",
+             jump_to: float = 0) -> str:
+    """Lift (Mover) that rises when a player steps on it, like Acrony's and Nuance99's, top at top_z when up, then it returns.
+    Players must SEE it, so it is built like Acrony's, Iztac's and Nuance99's: a platform 32 thick with a metal or stone frame
+    round a wooden deck, standing 8 above the floor in a recess, with a light over it. Tuck it into a corner, bay or shaft with
+    8-24 clearance to the walls on two or three sides and against the ledge it serves, never in the middle of a running lane. ONE lift per ledge: refused if
+    another lift in the same room within 900 already leads to that level. Lifts may stand close if they do different jobs
+    (Nuance99): give a lift-jump lift jump_to = the height of the ledge players reach by jumping off it on the way up; it
+    needs open air up to there and a short stay_time (Nuance99: 0.3). 96-256 per side. Fast by default (about 800uu/s, at least
+    0.4 s; Acrony: 446uu in 0.5 s) - slow lifts are death traps in InstaGib. Put it beside the ledge it serves. The walk
+    model of map_metrics uses it. Don't make a lift the only way to a flag."""
+    d = doc()
+    T = detail.theme_of(d, theme)
+    c, s = _box_minmax([*min_xy, floor_z - 128], [*max_xy, floor_z])
+    c, s = [c[0], c[1], floor_z + LIFT_RAISED - 16], [s[0], s[1], 32]
+    travel = top_z - floor_z - LIFT_RAISED
+    under = detail.floor_texture(d, c[0], c[1], floor_z)
+    top_texture = top_texture or next(t for t in LIFT_TOPS["ancient" if T["name"] == "ancient" else "tech"] if t != under)
+    if top_texture == under:
+        raise ValueError(f"top_texture is the floor's own texture ({under}): players won't see the lift")
+    if jump_to and not top_z + 64 <= jump_to <= top_z + 480:
+        raise ValueError("jump_to is a ledge 64-480 above top_z")
+    twin = _same_way_up(d, "mover", [c[0], c[1], floor_z], jump_to or top_z)
+    if twin:
+        raise ValueError(twin)
+    if not 48 <= travel <= 640:
+        raise ValueError("a lift travels 48-640uu")
+    if not all(64 <= v <= 384 for v in s[:2]):
+        raise ValueError("lift plates are 64-384uu per side")
+    xs, ys = [c[0] + k * (s[0] / 2 - 2) for k in (-1, 0, 1)], [c[1] + k * (s[1] / 2 - 2) for k in (-1, 0, 1)]
+    zs = np.arange(floor_z + 16, (jump_to or top_z) + 100, 16)
+    sp = detail.Space(d)
+    st = sp.state(np.array([(x, y, z) for x in xs for y in ys for z in zs]))
+    if (st != 1).any():
+        raise ValueError(f"The lift shaft must be open from the floor to top_z + 100 ({(st != 1).mean():.0%} is blocked)")
+    if (sp.state(np.array([(x, y, floor_z - k) for x in xs for y in ys for k in (4, 40)])) == 1).any():
+        raise ValueError("The lift must rest on solid floor (40uu of rock for its recess)")
+    mt = move_time or max(0.4, round(travel / 800, 2))
+    kind = "ancient" if T["name"] == "ancient" else "tech"
+    items = [detail.box([c[0] - s[0] / 2, c[1] - s[1] / 2, floor_z - 32], [c[0] + s[0] / 2, c[1] + s[1] / 2, floor_z],
+                        "subtract", T["trim"], "DetailLift", tex_scale=0.25),
+             ("mover", dict(location=c, size=s, travel=travel, move_time=mt, stay_time=stay_time, texture=texture or T["trim"],
+                            top_texture=top_texture, frame=16, floor=floor_z, jump_to=jump_to, sounds=LIFT_SOUNDS[kind] if sounds else {}, group="Lift"))]
+    items.append(("light", dict(location=[c[0], c[1], floor_z + 88], brightness=170, radius=8, hue=30, saturation=130)))
+    return _brief(_put(items), f"rises {travel:.0f}uu in {mt:.2f}s")
+
+
+@mcp.tool()
+def render_view(eye: list[float] | None = None, yaw: float = 0, pitch: float = 0, fov: float = 90, path: str = "",
+                width: int = 960, height: int = 600) -> Image:
+    """LOOK at a built map: textured, lit perspective picture from the built .unr (default: the open project's last build;
+    path = any map name or file, e.g. a reference map). eye = [x,y,z] at eye height (floor + 64), yaw 0 = +X, 90 = +Y,
+    pitch > 0 looks up. Without eye: a contact sheet of 9 places where players are. Approximation: no shadows, no meshes,
+    movers or flags; fire is a flat orange; sky is flat blue. Use it after build_map to judge the look - bare walls, empty
+    ceilings, wrong textures - and compare with a map the user likes."""
+    f = _built_map(path)
+    if eye is not None:
+        img = render3d.view(f, eye, yaw, pitch, fov, min(width, 1600), min(height, 1200), ucc.GAME_DIR)
+        return Image(data=render3d.png(img), format="png")
+    return Image(data=render3d.png(render3d.contact_sheet(f, ucc.GAME_DIR)), format="png")
+
+
+@mcp.tool()
+def look_report(path: str = "") -> str:
+    """How rich does a built map look, in numbers, next to the 18 community pool maps (GUIDE section 9): relief (how broken up
+    the view is), textures per view, flat ceilings, blank surfaces. Default: the open project's last build."""
+    return json.dumps(_look(_built_map(path)), indent=1)
+
+
+def _built_map(path: str) -> Path:
+    if not path:
+        f = ucc.GAME_DIR / "Maps" / f"{STATE['name']}.unr"
+        if STATE["name"] is None or not f.exists():
+            raise ValueError("No build of the open project yet - run build_map first, or pass path")
+        return f
+    r = _resolve_map(path)
+    if isinstance(r, str):
+        raise ValueError(r)
+    return r
+
+
+def _look(f: Path) -> dict:
+    m = render3d.look(f, game_dir=ucc.GAME_DIR)
+    m["walls"] = render3d.wall_shapes(f)
+    m["team_colours"] = render3d.team_colours(f, ucc.GAME_DIR)
+    return {"measured": m, "checks": rules.look_checks(m)}
+
+
 def _built_registry(add: str | None = None) -> set[str]:
     f = HERE / "work" / "built_maps.json"
     f.parent.mkdir(exist_ok=True)
@@ -2070,7 +2993,8 @@ BATCHABLE = {
     for f in (add_box, add_corridor, add_cylinder, add_prism, add_ramp, add_stairs, add_zone_portal, add_hazard_pit,
               add_zone, add_light, add_player_start, add_flag, remove_elements, move_elements, update_element,
               add_room, add_arc_corridor, add_window, add_puddle, add_kicker, add_teleporter, add_door_frame,
-              add_stack)
+              add_stack, dress_room, add_light_fixture, add_pipe, add_ribs, add_relief, add_broken_bricks,
+              add_grate_floor, add_low_platform, add_bridge, add_lift, tint_base, add_team_emblem, shape_walls, add_alcove, add_wall_panel)
 }
 
 if __name__ == "__main__":

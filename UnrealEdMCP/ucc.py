@@ -37,7 +37,7 @@ def _run(args: list[str], timeout: int = 600) -> tuple[str, str]:
 
 
 def find_package(name: str) -> Path | None:
-    for sub, ext in (("Textures", ".utx"), ("System", ".u")):
+    for sub, ext in (("Textures", ".utx"), ("System", ".u"), ("Sounds", ".uax")):
         f = GAME_DIR / sub / (name + ext)
         if f.exists():
             return f

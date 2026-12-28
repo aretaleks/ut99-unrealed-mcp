@@ -5,7 +5,8 @@ let Claude **design, check and build Unreal Tournament (UT99 v469) maps**, focus
 (5v5 pugs and cups).
 
 Claude describes a map as CSG brushes, zones, lights, spawns and flags. The server then:
-- previews the map as wireframe images;
+- previews the map as wireframe images, and renders the built map with textures;
+- dresses rooms with trims, beams, lights, pipes and team colours, measured against good-looking community maps;
 - checks zoning and BSP correctness;
 - **builds the `.unr` headlessly with UCC**, automatically fixing zone bleeding and BSP errors;
 - **scores the gameplay** against the iCTF community's design rules and measurements of the community-liked map pool (FragMath pug data and the PassionateGaming cup pool);

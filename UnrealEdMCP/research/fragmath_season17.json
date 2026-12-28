@@ -1,0 +1,109 @@
+{
+ "source": "https://fragmath.ut.banko.gg/analysis/season",
+ "read": "2026-12-28",
+ "season": "Season_17 (iCTF), 2026-12 - now (the default season of the page)",
+ "maps": {
+  "CTF-Iztac": {
+   "matches": 21,
+   "grabs_per_match": 58.4,
+   "caps_per_match": 7.7,
+   "grab_to_cap_pct": 13.2
+  },
+  "CTF-Duku": {
+   "matches": 19,
+   "grabs_per_match": 54.0,
+   "caps_per_match": 7.6,
+   "grab_to_cap_pct": 14.0
+  },
+  "CTF-Klondike": {
+   "matches": 18,
+   "grabs_per_match": 73.8,
+   "caps_per_match": 6.8,
+   "grab_to_cap_pct": 9.2
+  },
+  "CTF-Anfractuous": {
+   "matches": 17,
+   "grabs_per_match": 54.4,
+   "caps_per_match": 6.8,
+   "grab_to_cap_pct": 12.5
+  },
+  "CTF-Acrony": {
+   "matches": 17,
+   "grabs_per_match": 51.2,
+   "caps_per_match": 6.3,
+   "grab_to_cap_pct": 12.3
+  },
+  "CTF-Command": {
+   "matches": 17,
+   "grabs_per_match": 54.3,
+   "caps_per_match": 8.6,
+   "grab_to_cap_pct": 15.8
+  },
+  "CTF-Rune": {
+   "matches": 16,
+   "grabs_per_match": 70.2,
+   "caps_per_match": 6.5,
+   "grab_to_cap_pct": 9.3
+  },
+  "CTF-Nuance99": {
+   "matches": 16,
+   "grabs_per_match": 52.8,
+   "caps_per_match": 8.4,
+   "grab_to_cap_pct": 16.0
+  },
+  "CTF-Overflow": {
+   "matches": 10,
+   "grabs_per_match": 65.3,
+   "caps_per_match": 7.6,
+   "grab_to_cap_pct": 11.6
+  },
+  "CTF-Grudge": {
+   "matches": 7,
+   "grabs_per_match": 63.9,
+   "caps_per_match": 11.0,
+   "grab_to_cap_pct": 17.2
+  },
+  "CTF-Entropic": {
+   "matches": 6,
+   "grabs_per_match": 67.5,
+   "caps_per_match": 9.7,
+   "grab_to_cap_pct": 14.3
+  },
+  "CTF-Sprinta": {
+   "matches": 6,
+   "grabs_per_match": 50.3,
+   "caps_per_match": 6.2,
+   "grab_to_cap_pct": 12.3
+  },
+  "CTF-Talya": {
+   "matches": 3,
+   "grabs_per_match": 58.7,
+   "caps_per_match": 9.7,
+   "grab_to_cap_pct": 16.5
+  },
+  "CTF-Rankin": {
+   "matches": 2,
+   "grabs_per_match": 65.0,
+   "caps_per_match": 13.0,
+   "grab_to_cap_pct": 20.0
+  },
+  "CTF-PryXon": {
+   "matches": 2,
+   "grabs_per_match": 63.0,
+   "caps_per_match": 6.5,
+   "grab_to_cap_pct": 10.3
+  },
+  "CTF-BrokenLimits": {
+   "matches": 2,
+   "grabs_per_match": 62.0,
+   "caps_per_match": 6.0,
+   "grab_to_cap_pct": 9.7
+  },
+  "CTF-Achromatic": {
+   "matches": 1,
+   "grabs_per_match": 51.0,
+   "caps_per_match": 6.0,
+   "grab_to_cap_pct": 11.8
+  }
+ }
+}

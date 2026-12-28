@@ -185,6 +185,67 @@ def evaluate(m: dict) -> list[dict]:
     return out
 
 
+def look_checks(m: dict) -> list[dict]:
+    """How rich a built map looks (render3d.look), against the 18 pool maps (research/look_pool.json). WARN only:
+    looks are taste, but every generated map the user called bland is below every pool map in relief."""
+    if m.get("error"):
+        return [{"check": "look", "status": "WARN", "value": m["error"], "target": "", "why": ""}]
+    out = []
+
+    def add(check, ok, value, target, fix):
+        out.append({"check": check, "status": "PASS" if ok else "WARN", "value": value, "target": target, "fix": fix})
+    add("relief: walls and ceilings are broken up", m["relief"] >= 0.058, m["relief"],
+        ">= 0.058, aim ~0.08 (pool 0.059-0.12; bland generated maps 0.030-0.051)",
+        "dress_room, add_ribs, add_pipe, door frames; build structure, not more props")
+    wl = m.get("walls") or {}
+    if wl.get("profile") is not None:
+        add("walls aren't flat from floor to ceiling", wl["profile"] >= 0.08, wl["profile"],
+            ">= 0.08 of the wall length moves 20+uu in or out with height, aim ~0.15 (pool 0.08-0.41; generated 0.02-0.08)",
+            "shape_walls (bays, arches, niches, band), dress_room(walls=['batter' | 'corbel' | 'cant'])")
+        add("walls have bays and jogs", wl["offset"] >= 0.4, wl["offset"],
+            ">= 0.4 of the wall pieces set back from a neighbour (17 of 18 pool maps, median 0.62; generated 0.16-0.49)",
+            "shape_walls, add_alcove, uneven corners (add_room(corners={...})), rooms joined from several carves")
+    if m.get("ceiling_flat") is not None:
+        add("ceilings have structure", m["ceiling_flat"] <= 0.75, m["ceiling_flat"],
+            "<= 0.75 of the visible ceiling in one plane (pool median 0.60, one map above 0.75; generated 0.75-0.91)",
+            "dress_room(ceiling='beams' | 'grid' | 'coffers' | 'truss'), vary it per room; vary room heights")
+    add("texture variety", m["textures_per_view"] >= 4.2, m["textures_per_view"],
+        ">= 4.2 textures per view (pool 4.2-7.2, median ~5.6; generated 3.2-5.8)",
+        "separate textures for base, wall, trim, beams, floor and ceiling (theme roles)")
+    if m.get("harsh") is not None:
+        add("textures are easy on the eyes", m["harsh"] <= 0.25, m["harsh"],
+            "<= 0.25 of the view in high-contrast textures that repeat every 128 px or less (pool 0-0.23, median 0.02; CTF-Cenote, called hard on the eyes, 0.37)",
+            "large surfaces in calm or 256 px textures; glyph, mesh and small-brick textures only on trims and landmarks")
+    tc = m.get("team_colours")
+    if tc and "enemy_colours" in tc:
+        add("no enemy colours in a base", not tc["enemy_colours"], tc["enemy_colours"], "no clearly blue texture near the red flag or red one near the blue flag",
+            "textures with a red / blue pair (detail.TEAM_PAIRS), add_wall_panel(team=...), or move the picture to the middle")
+    if tc:
+        add("bases carry their team colour", tc["light"] >= 0.2 or tc["textures"] >= 0.025, tc,
+            "light >= 0.2 or textures >= 0.025, aim for both (red minus blue near the flags; 16 of 18 pool maps pass, "
+            "median light 0.42; 9 of 10 generated maps were at 0-0.1)",
+            "tint_base(team) for the lights, dress_room(team=...) and add_team_emblem for red / blue accents")
+    add("coloured light", m["coloured_lights"] >= 0.43, m["coloured_lights"],
+        ">= 0.43 of the lights tinted (pool 0.43-1.0, median ~0.93)",
+        "warm / cold light per area, team tint in the bases (team=0/1)")
+    return out
+
+
+def room_checks(m: dict) -> list[dict]:
+    """Can players tell the rooms apart? From the map model (detail.room_looks). User rule (CTF-Cenote review), WARN only."""
+    out = []
+    if m["rooms"] >= 4:
+        out.append({"check": "rooms can be told apart by their walls", "status": "PASS" if m["alike"] <= 0.5 else "WARN",
+                    "value": {k: m[k] for k in ("alike", "groups")}, "target": "<= 0.5 of the room pairs with walls of nearly the same colour",
+                    "fix": "another wall material per area (plaster, red brick, mossy rock, pale blocks), not three bricks of one colour"})
+    n, top = sum(m["props"].values()), max(m["props"].items(), key=lambda q: q[1], default=("", 0))
+    if n >= 3:
+        out.append({"check": "cover differs from room to room", "status": "PASS" if top[1] <= max(2, 0.4 * n) else "WARN", "value": m["props"],
+                    "target": "no kind of cover more than twice per half (or over 40 % of it)",
+                    "fix": "add_prop with other kinds, other block counts, some in corners instead of the middle"})
+    return out
+
+
 def summary(checks: list[dict]) -> str:
     f = sum(c["status"] == "FAIL" for c in checks)
     w = sum(c["status"] == "WARN" for c in checks)

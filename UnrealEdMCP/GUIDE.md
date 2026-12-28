@@ -74,6 +74,8 @@ Claude ──MCP──> server.py ──> mapgen.py     (map model -> T3D text)
                      │──────> layout.py     (layout spec + floor images for remakes and comparisons)
                      │──────> assets.py     (reusable props of existing maps: prefabs, decorations, surfaces)
                      │──────> flair.py      (detail geometry: entrance frames, stacked props)
+                     │──────> detail.py     (room dressing: trims, ceilings, fixtures, pipes, ribs, reliefs, bridges; team colours)
+                     │──────> render3d.py   (textured pictures of a built .unr, look measurements)
                      │──────> texpkg.py     (reads texture sizes from .utx/.unr packages)
                      │──────> unrbsp.py     (reads the world BSP of a built .unr: point tests, floor traces)
                      └──────> ucc.py        (headless UCC: build, export, list textures)
@@ -91,7 +93,7 @@ Claude ──MCP──> server.py ──> mapgen.py     (map model -> T3D text)
 
 **The map model.** A map is a list of **elements**, each with an id:
 - **brush:** shape `box`, `prism`, `cylinder`, `wedge`, `sheet`, `quad` or `mesh`, combined with a CSG mode;
-- **light**, **playerstart**, **flag**, **zone**.
+- **light**, **playerstart**, **flag**, **zone**, **mover** (lifts).
 
 Elements are referenced by id (`#12`) in every tool, preview and report.
 
@@ -177,16 +179,48 @@ map grid (16 by default).
 | `add_corridor(start, end, floor_z, width=256, height=256, portal=False)` | Straight corridor in any direction. Diagonals use grid-snapped corners. `portal=True` adds a zone portal at the middle. |
 | `add_ramp(min, max, rises_toward, route="main")` | Wedge ramp. `main`: 30° or less and a rise of 192uu or less (rejected otherwise). `bonus`: up to 45°, narrow (256 or less) dodge or shortcut ramps. |
 | `add_stairs(start, floor_z, direction, steps, step_height=16, step_depth=32, width, mode="add", fake_ramp=True)` | Stairs. `fake_ramp` adds Duku-style **fake stairs**: an invisible semisolid ramp over the steps (`PolyFlags=33`); the steps under it are then **solid adds**, as on Duku (a semisolid ramp over semisolid steps is dropped from the BSP). Without a ramp the steps are semisolid. Stairs steeper than 30°, or a flight climbing more than 192uu, are rejected. |
-| `add_zone_portal(center, width, height, normal="x", yaw=0)` | Zone portal sheet. It must cover the opening completely. |
+| `add_zone_portal(center, width, height, normal="x", yaw=0)` | Zone portal sheet. It must cover the opening completely. Keep it off the plane of steps and walls; `build_map` moves it if it isn't. |
 | `add_window(min, max)` | A see-through opening that players can't pass: carves the hole and fills it with an invisible semisolid blocker, as Anfractuous does. |
 | `add_door_frame(center, floor_z, width=256, height=288, facing=0, wall_thickness=64, style="chamfer", corner, thickness=32, face_width, depth=16, protrude="both", carve=True, portal=False, segments=8, texture, lining_texture)` | Entrance frame as on Duku, Iztac and BrokenLimits. `style` is `chamfer`, `round` (an arch, or rounded corners with `corner`) or `square`. It carves the doorway in the frame's shape (`carve=False` frames an existing rectangular hole), lines the passage (`thickness`) and stands out `depth` from each wall face (`protrude`). The pieces are semisolid, mitred from inner to outer corners (every outer face is one brush), and their wall textures share the frame's floor as anchor, so there are no seams. Without `texture` the frame gets one that differs from the wall it sits in (`FRAME_TEXTURES`: `Ancient.Base.STONTSTC` on ancient maps, `Metalmys.MysMetl2` otherwise). It reports the clear opening and rejects anything under 128 × 128. Geometry: `flair.py`. |
-| `add_stack(center, floor_z, count=3, size=[64,64,64], sizes, max_offset=0.15, max_rotation=15, yaw, seed, texture, top_texture, csg="semisolid")` | Pile of 1–5 crates, boxes or bricks (Klondike, Rune, CTF-November). Each box rests fully on the one below, shifted by up to `max_offset` × its footprint and turned by up to ± `max_rotation`° (rotated semisolid boxes). The same seed gives the same pile. |
+| `add_stack(center, floor_z, count=0, size=[64,64,64], sizes, max_offset=0.15, max_rotation=15, yaw, seed, texture, top_texture, csg="semisolid")` | Pile of 1–5 crates, boxes or bricks (Klondike, Rune, CTF-November). Each box rests fully on the one below, shifted by up to `max_offset` × its footprint and turned by up to ± `max_rotation`° (rotated semisolid boxes). The same seed gives the same pile. Without `count`: one box per entry of `sizes`. Refused in doorway lanes, on spawns and flags, and within 144 of a kicker. |
+| `add_prop(kind, center, floor_z, yaw, seed, count, texture, accent)` | Cover that says where you are. Ancient: `rubble` (4–8 blocks spreading out of a corner), `ruined_wall`, `broken_column`, `sarcophagus`, `altar`, `obelisk`, `urns` (solid), `vases` (the game's breakable jar). Refused in the running lane of a doorway (192uu in front of it) and within 64uu of spawns and flags; `rubble` drops those blocks instead. Tech / industrial: `drums`, `tank`, `generator`, `console`, `barrier`. Refuses the other style, spots inside walls and spots without a floor. Place it before `dress_room`. |
+| `add_window(…, glass=True, frame=16)` | Same tool, Anvil style: a visible translucent pane, and a metal frame standing 8 proud of both wall faces. |
+
+### Detail and team colour (`detail.py`)
+
+Run these **last**, after all carves, frames, stairs and platforms: they sample the geometry, stop at openings and stay off raised floors. Texture roles come from a theme (`tech`, `industrial`, `ancient`): `new_map(theme=…)`, `set_map_info(theme, theme_textures)`, or guessed from the wall texture.
+
+| Tool | What it does |
+|---|---|
+| `shape_walls(ids, pattern, depth=48, bay=256, pier=64, top, seed, points, texture="auto", lights)` | Gives flat walls depth by carving into the rock behind them: `bays` (buttresses), `arches`, `niches`, `band` or `mixed`. Skips openings, stairs, cover and thin walls. **Before** `dress_room`, whose trims follow the recesses. |
+| `add_alcove(room, at, width=384, depth=128, height=256, shape, sill)` | Extra space growing out of a wall (`octagon`, `box`, `round`, `wedge`), so a floor plan isn't one rectangle. |
+| `add_wall_panel(center, facing, kind, width)` | Framed panel by style: screens, controls, gauges, vents; masks, discs, stained glass. Before `dress_room`. |
+| `dress_room(ids, theme, walls, ceiling="beams", fixtures="auto", spacing=384, wainscot_height=112, team, …)` | Finishes carved rooms with vertical walls. `walls`: `pilasters` (under the beam ends), `plinth`, `wainscot` (lower wall in a second material), `belt`, `cornice`, `batter` (leaning base), `corbel` (stepped top), `cant` (sloped top). `ceiling`: `beams`, `grid`, `coffers`, `truss` or `none`. `fixtures`: `recessed`, `lamp`, `strip`, `diamond`, `torch` or `none`; ancient maps hang braziers instead of ceiling lamps. `team=0/1`: team-coloured belt or pilasters, up to two framed emblems, tinted light. |
+| `tint_base(team, reach=0.35, saturation=140, ambient, replace)` | Tints the base's existing lights and zone ambience red or blue, strongest at the flag and fading towards mid. Lights with their own strong colour (slime, kickers) are kept. `replace` swaps accent textures there. |
+| `add_team_emblem(center, facing, team, size=128)` | Framed, lit panel with the team's symbol (stock `CTF.utx`). |
+| `add_light_fixture(center, facing, style, …, team)` | One light with a visible source: the wall styles above, or `ceiling`. |
+| `add_pipe(points, radius=16, joint=256, hangers=True, count=1)` | Octagonal pipe with mitred bends, collars and ceiling straps (Closer). `count` = parallel pipes. |
+| `add_ribs(start, end, floor_z, width, height, spacing=256, style, thickness, …)` | Portal frames along a passage, with lamps between them (Anvil). |
+| `add_relief(center, facing, design, width, height, glow, team)` | Wall landmark: `skull`, `fangs` (after Iztac's pillar), `chevrons`, `sunburst`. Outlines are on a 4uu grid. |
+| `add_broken_bricks(center, facing, floor_z, width, height, brick=[64,32], density, seed)` | Missing, pushed-out and loose bricks (Iztac). |
+| `add_grate_floor(min_xy, max_xy, floor_z)` | See-through mesh over a lit shaft, flush with the floor (Anvil, Closer). |
+| `add_low_platform(min_xy, max_xy, floor_z, tiers=1, step=16)` | Chamfered low platform that players walk over without a jump (Anvil). |
+| `add_bridge(start, end, z, width=256, deck="plate"\|"grate", edge="kerb"\|"rail"\|"none", struts)` | Walkway with girders, cross beams and struts (Acrony). |
+| `add_lift(min_xy, max_xy, floor_z, top_z, move_time, …, jump_to=0)` | Lift (`Mover`) that rises when stepped on, with sounds, built like Acrony's, Iztac's and Nuance99's: a 32 thick platform with a metal or stone frame round a wooden deck, 8 above the floor, lit. Never in the floor's own texture. Refused if another lift in the same room within 900 leads to the same level. `jump_to` = the ledge players reach by jumping off a lift-jump lift; it counts as that lift's destination, so it may stand near a normal one. Counted by the walk model (without the jump). |
+
+**Style rules** (`detail.STYLE_ONLY`, `fits`): the tools refuse detail that doesn't belong to the map's theme and name the alternative. Torches, braziers, skulls, corbels and blind arches are ancient only; pipes, grates, glass panes, recessed / strip / ceiling lamps and the horizontal band are tech / industrial only. Pilasters and ribs become heavy stone blocks on ancient maps. For a map that mixes styles, switch with `set_map_info(theme=…)` between areas.
+
+**No closed non-solid brushes.** Detail is semisolid, fire is a sprite actor (§11).
+
+`add_room(corners={"ne": 256, "sw": 0, …})` sizes single corners.
+
+`mirror_map` swaps red and blue textures (`detail.TEAM_PAIRS`) as well as light and ambient colours, so only the red base needs colouring.
 
 ### Elevation shortcuts
 
 | Tool | What it does |
 |---|---|
-| `add_kicker(x, y, floor_z, target, apex=96, pad="ring", pad_texture, center_texture, light=True, light_hue=30, light_saturation=160, beam_texture)` | Bouncer or jump pad (UT `Kicker`, as on Duku and Nuance99). `KickVelocity` is solved for gravity 950 with `bKillVelocity=True`, so players land on `target` (from the pad's standing height). `pad` is a design measured on community maps (`research/kicker_pads.json`): `ring` (Duku and Entropic: 160 octagon plate, 8 high, 96 recessed centre), `disc` (Inca and Spirit: 112 round, 6 high), `pedestal` (SpiritRedux: 128 octagon, 24 high), `inset` (w00t: square glowing inlay 2uu below the floor in a framed recess) or `none`. The centre is unlit and **fitted** (brush param `face_fit`: one tile across the centre, texture middle on the pad's middle, as on the community pads); rims are world-aligned `metals5`. Default centres: `SkyCity.Light.LiteBotm` (ring), `Mine.Switch.Ring` (disc), `ArenaTex.RING` (pedestal), `Atropos.Lights.sqAb` (inset); on ancient maps `Ancient.Deco.az-3a` / `DCRL` for disc / pedestal. `light` adds a coloured light 56uu above it; `beam_texture` adds crossed translucent sheets (a steam or smoke column). |
+| `add_kicker(x, y, floor_z, target, apex=40, pad="ring", pad_texture, center_texture, light=True, light_hue=30, light_saturation=160, beam_texture, keep_speed=False)` | Bouncer or jump pad (UT `Kicker`, as on Duku and Nuance99). `KickVelocity` is solved for gravity 950 with `bKillVelocity=True`, so players land on `target` (from the pad's standing height). `pad` is a design measured on community maps (`research/kicker_pads.json`): `ring` (Duku and Entropic: 160 octagon plate, 8 high, 96 recessed centre), `disc` (Inca and Spirit: 112 round, 6 high), `pedestal` (SpiritRedux: 128 octagon, 24 high), `inset` (w00t: square glowing inlay 2uu below the floor in a framed recess) or `none`. The centre is unlit and **fitted** (brush param `face_fit`: one tile across the centre, texture middle on the pad's middle, as on the community pads); rims are world-aligned `metals5`. Default centres: `SkyCity.Light.LiteBotm` (ring), `Mine.Switch.Ring` (disc), `ArenaTex.RING` (pedestal), `Atropos.Lights.sqAb` (inset); on ancient maps `Ancient.Deco.az-3a` / `DCRL` for disc / pedestal. `light` adds a coloured light 56uu above it; `beam_texture` adds crossed translucent sheets (a steam or smoke column). Warns when the throw is slower than 450 uu/s sideways, hits something or misses the target. `keep_speed=True` only adds height and lets players keep running (as on Duku, Nuance99 and Sprinta). |
 | `add_teleporter(a, b, two_way=True, yaw_a, yaw_b, name)` | Portal pair (UT `Teleporter`, `URL` → `Tag`). `yaw` is the facing direction on arrival. |
 
 ### Fluids and sky
@@ -220,6 +254,8 @@ map grid (16 by default).
 | `analyze_map(engine_check=False)` | Fast voxel zoning check. With `engine_check=True` it also does a probe verification build. |
 | `build_map(filename, lighting=True, paths="define", overwrite=False, auto_fix=True, accept_issues=False)` | The full pipeline (§8); in patch mode, verification and a build on top of the original (§10). `paths="build"` lets 469 place PathNodes automatically. It won't overwrite a `.unr` it didn't create without `overwrite=True`. |
 | `map_metrics(detail=False)` | Gameplay score (§6). |
+| `render_view(eye, yaw, pitch, fov, path)` | Textured, lit picture of a **built** map; without `eye`, a contact sheet of 9 places. Works on any `.unr`, so a new map can be compared with a reference. |
+| `look_report(path)` | The look numbers and their targets (§9). Also part of the `build_map` report. |
 | `orient_spawns(ids, only_bad=False, step=15)` | Sets spawn facings from the layout: looking along an attacking path, long free view, never at a wall; keeps facings that are already good. Works in patch mode (original PlayerStarts get a new `Rotation`). |
 | `check_textures(path="", max_items=12)` | Texture alignment (§7) of the open project, or of an existing map (name, `.unr` or `.t3d`; read-only). |
 | `analyze_existing_map(path)` | The same score for any `.unr` or `.t3d` file (read-only). |
@@ -275,6 +311,11 @@ The full rules with sources are in the skill (`.claude\skills\ictf-map-design\SK
 - **Klondike** has no lava or slime. Its kill zones are only one-way fall-out areas.
 
 ### Look
+- **[community]** Dress every room: layered walls, a structured ceiling, lights with a visible source (`dress_room`). Bare boxes with one texture look bland and artificial.
+- **[community]** Rooms with their own wall geometry: bays, niches, alcoves, uneven corners, leaning or stepped walls (`shape_walls`, `add_alcove`).
+- **[community]** Detail fits the map's style: metal beams, electronics and synthetic light on industrial and tech maps; torches, heavy blocks and carved stone on temple and castle maps.
+- **[community]** Team-coloured bases: slightly red or blue light plus red or blue accents (`tint_base`, `dress_room(team=…)`).
+- Judge the result with `render_view` and the look report (§9).
 - Chamfered and rounded geometry for variety (Duku's stairs, Command's corners).
 - A panning skybox.
 - Visible-only fluids beyond the playable area.
@@ -299,6 +340,11 @@ Each check returns PASS, WARN or FAIL with the measured value, the target and th
 | no big empty rooms | 0 room carves ≥ 1.5M uu² (or ≥ 0.8M uu² and ≥ 640 tall, both sides ≥ 768) with < 3 cover pieces or < 8% floor covered | community |
 | flags stand on the floor | FlagBase 48–96uu above the floor (FAIL below 48) | data (pool median 65) |
 | no knife edges between carves | 0 wedges < 60° where two vertical-walled carves cross and nothing removes the wedge | community, data (15 of 18 pool maps: 0) |
+| doubled lifts or pads (lint) | no two lifts within 900 in one room to the same level; no two kickers within 600 | community; data (kickers on one pool map are 625+ apart, except a row on Sprinta) |
+| invisible lift (lint) | not flush with the floor in the floor's texture | community; data (pool plates stand 4–40 above the floor, or sit in a shaft, or differ in texture) |
+| cramped opening (lint) | 288+ free in front of a doorway | community (Voltaic) |
+| closed route (lint) | no low wall closing a gap that is open above with floor on both sides | community (Voltaic) |
+| sharp corners, narrow gaps (build report, WARN) | solid corners ≤ 50°; gaps under 192 wide on the floors of the built map | community; data (12 of 18 pool maps have no such corner; most have some narrow gaps, so it is only a hint) |
 | raised walkways climbable from both ends | 0 platforms (65–192uu high, ≥ 512uu long) whose worst walk up from the floor beside them is > 1024uu | community (pool varies: Rune 0, Nuance99 9) |
 | prefer shorter sightlines | sightline p90 ≤ ~1200uu | community, data (liked median 1200) |
 | no spawns with line of sight to own flag | 0 within 1500uu | community |
@@ -387,9 +433,11 @@ Texture alignment doesn't separate liked from disliked maps (liked Acrony, Klond
 2. **Verification build.** A headless UCC build with a few hundred hidden probe PathNodes. The engine reports, for each probe, whether it's open or solid and which zone it's in. That's compared with the design to detect:
    - zone bleeding, and which portal caused it;
    - invisible walls and BSP holes.
+   - holes: visible design faces without a polygon in the built BSP, sampled every 32uu, and every 8uu where the corners of three or more brushes meet.
 3. **Auto-fix**, if the engine got something wrong. These are the classic UnrealEd remedies, and only fixes that verifiably lower the issue score are kept:
    - re-create the culprit portal and move it last or first;
    - enlarge it into the surrounding solid, or nudge it one grid step (both pre-checked so zoning can't break);
+   - rebuild the detail brushes within 48uu of a hole last or first among the details (what re-adding them by hand does), then other orders of all details. Kept in the project as `bsp.late` / `bsp.early`;
    - move brushes as late or early as possible **without changing the geometry**: only past brushes of the same CSG type or with non-overlapping bounds;
    - other BSP options; shuffling brush order (again only between brushes that can swap without changing the geometry).
 
@@ -402,6 +450,7 @@ Texture alignment doesn't separate liked from disliked maps (liked Acrony, Klond
    It retries once if UCC crashes.
 5. **Report.** The saved map is exported again and checked: zones (kill zones flagged), which zone each spawn is in, leaking zones, spawns inside solid or over hazards, missing flags, and per-team spawn counts.
 6. **Sky steps** are covered before the verification build (see §11) and listed under `sky_steps_covered`.
+7. **Portals in the plane of a visible face** (a stair riser, a wall) are moved 16 or 32uu before the verification build if they still seal, and listed under `portals_on_faces`. The engine can show such a face black although its polygon exists, so neither the hole check nor `render_view` sees it. WARN only: 12 of 18 pool maps have none, but Duku, Entropic, Overflow, PryXon, Rune and Sprinta do.
 7. **Walk-surface check** (`unrbsp.py`, also after patch builds). The world BSP is read straight from the saved `.unr` and point-traced downward: every ramp (wedge brush, including invisible fake-stairs ramps) must have its slope there (±3uu at 18 points), and every stair step its top (no hole). Probe verification can't see either: a missing ramp leaves the steps to walk on, and a probe in a step hole is just "open". Calibrated on CTF-Slumgate (8/8 ramps missing, 7 holes) against all other reviewed maps and CTF-Duku (0).
 
 **Prevention, on every build:**
@@ -435,13 +484,54 @@ Texture alignment doesn't separate liked from disliked maps (liked Acrony, Klond
 | `pool_metrics.json` | All metrics per pool map. |
 | `pool_joined.json` | Metrics joined with preference and season stats. |
 | `fragmath_matches_sample.json` / `fragmath_season15.txt` | The source stats. |
+| `fragmath_season17.json` | Matches, grabs and caps per map, 180 pick-up matches read on 2026-12-28. All 17 maps played are in the measured pool. Most played: Iztac 21, Duku 19, Klondike 18, Anfractuous, Acrony and Command 17, Rune and Nuance99 16. Prefer these eight as references. |
 | `groundtruth.py` | The import-versus-engine validation script. |
 | `regression.py` + `../examples/` | Regression set: the reviewed generated maps (project JSON) and `expected.json` (what the checks and the build lint must say about each). Run after any change to checks or generator. |
 | `tenement_checks.json` / `tenement_checks.py` | Calibration of the Tenement-review checks on the pool: sightlines, corridor runs, ledge detours, thin walls, one-end platforms, knife edges. |
 | `spawn_orientation.json` / `spawn_orientation.py` | How the pool orients its 230 spawns: free view ahead, attack path, angle to the route, line of sight to enemy spawns. |
 | `patch_baseline_pool.json` / `patch_baseline_pool.py` | Does each pool map survive an unmodified headless rebuild (§10)? |
 | `kicker_pads.json` / `kicker_pads.py` | Pad geometry, textures, surface flags and lights around the 197 kickers of 21 community CTF maps (cached versions); the basis for `add_kicker`'s pad designs. |
+| `kicker_flight.json` / `kicker_flight.py` | Flight (speed, time, rise, landing) and wall distance of every kicker on the pool maps, simulated on the built BSP. 8 of 18 maps have kickers (56); 42 keep the player's own speed. |
+| `passages.py` | Narrow gaps (128 / 192 / 256) and sharp solid corners on built maps (`tight.py`). Run it on a folder of `.unr` files; `--record` writes `passages.json`. |
+| `look_pool.json` / `look_pool.py` | How rich the pool maps and the generated maps look (relief, ceilings, textures, team colour); the basis for `rules.look_checks`. |
 | `texalign_pool.json` / `texalign_pool.py` | Texture alignment statistics per pool map (§7), and the script that produces them. |
+
+**Wall geometry** (`render3d.wall_shapes`, horizontal slices through the built BSP at 24 spots per map; pool plus Closer and Anvil against ten generated maps):
+
+| Measure | Pool | Generated before | Check |
+|---|---|---|---|
+| `profile`: wall length moving 20+uu in or out with height | 0.08–0.41 | 0.02–0.08 | WARN < 0.08 |
+| `offset`: wall pieces with a parallel neighbour 16–200uu in front or behind | 0.36–0.76, median 0.62 | 0.16–0.49, median 0.28 | WARN < 0.4 |
+| `long_flat`: wall in straight pieces of 512+uu | 0–0.36 | 0.19–0.65 | overlaps: information only |
+| `flat_run`: median straight piece | 127–413 | 257–979 | overlaps: information only |
+
+Typical recess depth in the pool is 32–64uu (median 64), wall pieces are 64–160 wide. Generated maps had no leaning wall at all; the pool has up to 13%.
+
+**Look measurements** (`render3d.look`, 60–70 player-eye views per map; `research/look_pool.json`). They separate the pool from the maps the user called bland and artificial. All are WARN only.
+
+Added after the CTF-Cenote review:
+
+| Check (WARN) | Limit | Data |
+|---|---|---|
+| Textures are easy on the eyes | ≤ 25% of the view in textures with fine contrast over 0.06 that repeat every 128 px or less | Pool 0–23%, median 2%; Cenote 37%, Coldrush 26% |
+| No enemy colours in a base | no clearly red texture within 1000 of the blue flag, or the reverse | 17 of 18 pool maps clean (PryXon has one panel) |
+| Rooms can be told apart by their walls | ≤ 50% of the room pairs with nearly the same wall colour | User rule, not from the pool (pool rooms can't be read from a built map). Cenote 71%, v2 10% |
+| Cover differs from room to room | no kind more than twice per half, or over 40% of it | User rule. Cenote: 6 stacks |
+
+Tried and dropped: average texture similarity and colour spread between viewpoints. Liked maps score on both sides of Cenote.
+
+
+| Measure | 18 pool maps | 10 generated maps before the detail tools | CTF-Effluent dressed | Target |
+|---|---|---|---|---|
+| Relief (how much the view is broken up) | 0.059–0.12 | 0.030–0.051 | 0.089 | ≥ 0.058 |
+| Visible ceiling in one plane | 0.36–0.79, median 0.60 | 0.75–0.91 | 0.63 | ≤ 0.75 |
+| Textures per view | 4.2–7.2 | 3.2–5.8 | 6.8 | ≥ 4.2 |
+| Team light contrast between the bases | 0–1.18, median 0.42 | 0–0.35, seven at 0 | 0.46 | light ≥ 0.2 **or** textures ≥ 0.025 |
+| Team texture contrast | 0–0.07 | under 0.02 | 0.034 | |
+
+Lights with a visible fixture did **not** separate the two groups, so that number is only informational.
+
+**Generated maps compared:** Coldrush, Motherlode, Bastion, Sludgeline, Tenement, Derelict, Lowtown and Slumgate (reviewed, in `examples/`), plus **CTF-Effluent** and **CTF-Skidrow** (in `Maps/`, not reviewed one by one yet; industrial maps with good texture alignment but single-texture walls, flat ceilings and identical bases). `DM-FlairTest` and `DM-AimRange` are test maps.
 
 **Key findings**
 - Disliked maps are easy to capture: Achromatic and Mesmerize turn 18% of grabs into caps, against 8–10% on Klondike, Rune and Anfractuous.
@@ -558,6 +648,8 @@ The original map is never modified; every command writes a new version and keeps
 
 ## 11. UT / UnrealEd technical notes
 
+- **Closed non-solid brushes next to semisolids build invisible solid.** The BSP rebuild picks splitting planes from semisolid and non-solid polygons alike. A non-solid plane doesn't count as solid or open; if it separates a semisolid's side face from its other faces, everything behind that side face stays "solid": players and shots stop in mid-air. Brush order, plane offsets and other BSP settings only move the spot. Use semisolid for everything closed; non-solid only for zone portals and sheets. `render3d.invisible_solid` samples 150,000 points of the built file for it (0 on ten reviewed maps), and auto-fix now scores this and lost polygons.
+- **Semisolid detail alone can also leave holes and invisible solid.** Seen in CTF-Voltaic with a sloped wall top (`cant`) in a room with several bays and stair mouths, a leaning base (`batter`) beside a stair mouth, a pipe running into a cant, and turned crates with fractional corners. Crate corners now round to whole units (`mapgen.brush_polys`). If `build_map` still reports faults after trying other detail orders, give that room plain trims (`plinth`, `belt`, `cornice`).
 | Topic | Detail |
 |---|---|
 | Polygon normal | `(v1−v0)×(v2−v0)`, pointing out of the brush solid. |
@@ -587,6 +679,7 @@ The original map is never modified; every command writes a new version and keeps
 
 | Symptom | Cause / fix |
 |---|---|
+| Can't spawn, only fly around | The game joined as a spectator. Look for `OverrideClass=Botpack.CHSpectator` in `System/UnrealTournament.log`. Untick the spectator option in Options → Player Setup, or clear that line under `[DefaultPlayer]` in `System/User.ini`. Not a map fault. |
 | Build fails with a GPF in `MAP SAVE` or `PATHS DEFINE` | The commandlet's viewport camera keeps a stale pointer after `LIGHT APPLY`. This is handled by ordering (paths before lighting, then `CAMERA CLOSE ALL` and `OBJ GARBAGE`). The build retries once and logs crashes to `work\build_crashes.log`. |
 | "exists and was not created by this tool" | `build_map` protects maps it didn't create. Pass `overwrite=True` only if you mean it. |
 | Build stops with design problems | Read `design.problems`; `preview` shows leak paths in magenta. Usually a portal doesn't cover an opening, or a zone actor sits in solid or in the wrong region. |
@@ -623,8 +716,9 @@ The original map is never modified; every command writes a new version and keeps
 - **Not checked automatically:**
   - sideways clearance between neighbouring ramps (the inner-ramp crowding on Motherlode's mid);
   - overall layout complexity;
-  - visual quality beyond texture alignment (texture choice, lighting mood, detail).
-- **Not covered by the generator:** items and weapons (InstaGib), sounds, movers, triggers. Patch mode keeps all of these as the author made them, and can move, delete or change their properties, but can't create new movers.
+  - taste: the look report (§9) counts relief, ceiling structure, textures and team colour, but can't tell whether a detail suits the place. `render_view` has no shadows, meshes or movers.
+- **Sampled metrics are noisy:** some walk metrics use 60–200 random spots. On Effluent, "elevation quickly reachable" ranges from 513 to 754uu over six seeds, so small before/after differences mean nothing.
+- **Not covered by the generator:** items and weapons (InstaGib), ambient sounds, triggers, and movers other than lifts (`add_lift`). Patch mode keeps all of these as the author made them, and can move, delete or change their properties, but can't create new movers.
 - **Patch mode:** an original brush's shape can't be edited in place; remove it and add a replacement. Texture inheritance needs a parallel face of the original nearby; otherwise only the texture is copied, and the generator's alignment is used.
 
 ---
@@ -663,3 +757,10 @@ The original map is never modified; every command writes a new version and keeps
 | UCC stdin hang | `review_map(rebuild_check=True)` on CTF-Byproduct]I[-GU4 timed out after 600 s, but the same command file rebuilt in 10 s from a shell. Cause: UCC inherited the MCP server's open stdio pipe as stdin and blocked on it (reproduced: open stdin pipe → timeout, DEVNULL → 10 s). `ucc._run` now closes stdin. |
 | Texture alignment | `check_textures` and a texture summary in `build_map`. Found and fixed two generator bugs: add-brush faces were mirrored, and wall textures started at arbitrary heights (now anchored at the floor). Calibrated on the 18-map pool. |
 | CTF-Acrony-RM2: no flags | User: no flags in game, flags present in the editor (screenshot: Play Map started Tournament DeathMatch). Cause: the original LevelInfo has no `DefaultGameType`, which patch mode kept verbatim. `open_existing_map` now sets `Botpack.CTFGame` for `CTF-` maps without one; troubleshooting row added. |
+| **Detail and team colour** | User: generated maps feel bland and artificial (liked: Closer's pipes, Iztac's skull, torches and broken bricks, Anvil's beams, glass, grates and low platforms, Acrony's ceilings, bridges and lifts, Nuance99's wall-integrated light), and the bases lack team colour. Rendered those maps and the generated ones from their built BSP (`render3d.py`) and measured both groups (§9). New: `detail.py` with `dress_room` and ten more detail tools, `tint_base` / `add_team_emblem`, lifts, `render_view` / `look_report`, look checks in `build_map`. New build check for **holes** (`unrbsp.missing_faces`): it finds Bastion's truncated flag-room floor again, plus holes from off-grid relief cuts, and nothing on seven of the other nine maps (one spot on Slumgate; Sludgeline's saved project is older than its build). Verified on a dressed CTF-Effluent: 0 build problems, 0 seams, movement unchanged within the metrics' noise. The fake-ramp lint no longer flags detail that hangs above a ramp. |
+| **Wall geometry and style** | User: analyse the example maps' wall geometry so rooms don't feel generic; use detail by map style. Measured wall shapes on the pool, Closer and Anvil against ten generated maps (§9): every generated room was one flat rectangle with four equal chamfers. New: `shape_walls`, `add_alcove`, `add_wall_panel`, single corner sizes, `batter` / `corbel` / `cant`, style rules that refuse misplaced detail, two wall checks. While verifying: **invisible solid** in dressed rooms, traced to non-solid brushes (fire sheets, trims) splitting the BSP → fire is a sprite actor, everything else semisolid, new dense check in `build_map` and auto-fix. The hole check no longer reports carve faces that a trim end crosses. Three style test maps: 0 holes, 0 invisible solid. |
+| **CTF-Cenote and CTF-Voltaic** | First two maps made with the detail and wall tools: a temple (rotated, open middle, four levels) and a reactor plant (mirrored, indoor, three levels). A map of dead-end spots showed both flag rooms had no exit behind the flag; a rear passage in each fixed the hiding-pocket FAIL. Semisolid faults in Voltaic: see §11. |
+| **CTF-Cenote review** | User: better than any map generated in one prompt so far, but the same stacked blocks stand in almost every room, rooms aren't told apart by texture, tiny mesh-like textures are hard on the eyes, a red window hangs in the blue base, walls need team accents (reference: CTF-Anfractuous). Causes: `add_stack` was the only cover tool; three wall bricks of one colour; `Tilesa` on columns and tower; `Demwin7` has no blue version, so `mirror_map` kept it (same for Voltaic's red screen); the ancient theme had no team-coloured wall part; stair tunnels took the step texture on their walls. New: `add_prop`, red / blue stone for ancient belts and bays, team glass, the mirror warning, stair wall textures, four look checks (§9). CTF-Cenote-v2 passes all four. The reported spawn failure was the player profile's spectator setting (§12). |
+| **CTF-Cenote-v2 review** | User: much better, jars liked, but BSP bugs in three places and the jars stand in the way between two rooms. The build had reported no holes. Causes: (1) a zone portal in the plane of the first stair riser: black in the game, though the polygon exists; (2) in both crypts, two mitred batter slivers on a 32uu wall stub between two stairwells made UE1 drop a small piece of floor, which the 32uu sampling missed. New: portals moved off visible faces, 8uu sampling near crowded corners, detail at a hole rebuilt last / first (the fix used by hand), no trim on stubs under 64uu, props refused in doorway lanes and on spawns, a lint for props already there, breakable `vases` (Iztac, Nuance99). Rebuilt as CTF-Cenote-v3. |
+| **CTF-Voltaic review** | User: far too many boxes stacked the same way, some blocking passages; bounce pads awkwardly placed and too slow, so players in the air are easy targets. Causes: `add_stack` made three boxes even when given one or two sizes; nothing kept stacks out of doorway lanes or off pads; `add_kicker` cancelled the player's speed and threw them at 216 uu/s on a high arc (running is 400). Also found: the red half's upper deck was missing, because the core room was carved after it, so that pad led nowhere. New: `apex` 40, warnings for slow, blocked and missing throws, `keep_speed`, spot check for stacks, and lints for slow kickers, missed targets, cover at a kicker and carved-away solids. Deep trims keep 16 off flat panel frames and skip pieces too short for their slanted ends. Rebuilt as CTF-Voltaic-v2 (pads 642 uu/s, 1.0 s). The kicker lints also show that CTF-Cenote's pads hit the wall above them. |
+| **CTF-Voltaic-v2 review** | User: two lifts per side doing the same job far too close together; two bouncers side by side (use one omnidirectional pad, like Duku); a sharp wedge where a corridor meets a chamfered room; a low wall closing a route that could be open; lifts invisible (floor texture, flush); narrow or cramped paths. Lift references: Nuance99, Iztac, Acrony. Nuance99's centre lifts stand near others because they serve lift jumps, so closeness alone is no fault. Changes: `add_lift` rebuilt (framed raised platform, `jump_to`), same-purpose refusal for lifts and kickers, lints for doubled and invisible lifts, cramped openings and closed routes, `tight.py` for sharp corners and narrow gaps after a build. Opening the blocked route also opened base-to-base and spawn sightlines: offset the corridors on either side of a room, or put its pillar across the line. `render3d` drew BSP polygons that are concave by 0.2uu with a black crack; fixed. |

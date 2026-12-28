@@ -10,11 +10,17 @@ they can never break the intended zoning.
 """
 from __future__ import annotations
 
+import json
+import re
 from typing import Callable, Iterator
 
 import numpy as np
 
+import detail
+import render3d
+import texalign
 import ucc
+import unrbsp
 from analysis import Voxels, brushes_near, classify, compare
 from mapgen import MapDoc, poly_normal, add
 
@@ -37,7 +43,13 @@ def verify(doc: MapDoc) -> dict:
     own = [p for p in res.get("problems", []) if "does not own a zone" in p]
     cmp["score"] += 10 * len(own)
     cmp["issues"] += own
-    cmp.update(ok=True, design=design, engine_log=res.get("log"), vox=vox)
+    # the probe points are 64+ apart: the dense checks see invisible solid and lost polygons between them
+    bad = [p for p in render3d.invisible_solid(doc, ucc.WORK / "verify.unr", max_items=50)
+           + unrbsp.missing_faces(doc, ucc.WORK / "verify.unr", max_items=50)
+           + unrbsp.portal_faces(ucc.WORK / "verify.unr") if p.startswith("FAIL")]
+    cmp["score"] += 5 * len(bad)
+    cmp["issues"] += bad[:6]
+    cmp.update(ok=True, dense=len(bad), dense_issues=bad, design=design, engine_log=res.get("log"), vox=vox)
     return cmp
 
 
@@ -164,6 +176,67 @@ def _portal_ok(doc: MapDoc, pid: int, regions: int) -> bool:
     return bool(f) and bool(b) and not (f & b) and rep["regions"] == regions
 
 
+def portal_on_face(doc: MapDoc, e, sp=None) -> list | None:
+    """Centre of the visible surface lying in the portal's own plane (open on one side, solid on the other), or None.
+    The engine shows such a face black or see-through although its polygon exists (CTF-Cenote-v2: a stair riser)."""
+    loc, polys = doc.brush_polys(e)
+    V = np.array(polys[0].verts, float) + np.array(loc, float)
+    n = np.array(poly_normal([tuple(v) for v in V]))
+    a, b = _axes(n)
+    b = np.cross(n, a) if abs(n[2]) < 0.7 else b
+    u, v = V @ a, V @ b
+    G = np.array([[x, y] for x in np.arange(u.min() + 3.4, u.max(), 8) for y in np.arange(v.min() + 3.7, v.max(), 8)])
+    if not len(G):
+        return None
+    P = G[:, :1] * a + G[:, 1:] * b + (V[0] @ n) * n
+    sp = sp or texalign.Space(doc)
+    hit = (sp.state(P + 2 * n) == detail.OPEN) != (sp.state(P - 2 * n) == detail.OPEN)
+    return P[hit].mean(0).round().astype(int).tolist() if hit.sum() >= 3 else None
+
+
+def clear_portals(doc: MapDoc) -> list[str]:
+    """Move portals off visible faces before building (one or two grid steps, only if they still seal)."""
+    out, sp, regions = [], texalign.Space(doc), None
+    for e in [x for x in doc.elements if doc.is_portal(x)]:
+        at = portal_on_face(doc, e, sp)
+        if at is None:
+            continue
+        regions = regions if regions is not None else Voxels(doc).report()["regions"]
+        old = json.dumps(e.params)
+        for k in (1, -1, 2, -2):
+            e.params = json.loads(old)
+            if all(nudge_portal(doc, e.id, 1 if k > 0 else -1) for _ in range(abs(k))) and portal_on_face(doc, e, sp) is None \
+                    and _portal_ok(doc, e.id, regions):
+                out.append(f"portal #{e.id} moved {k * (doc.grid or 16):g}uu: it lay in the plane of a visible face at {at}")
+                break
+        else:
+            e.params = json.loads(old)
+            out.append(f"WARN: portal #{e.id} lies in the plane of a visible face at {at} (can be black or see-through in the game) and "
+                       "can't be moved: put it in the middle of the opening, away from steps and walls")
+    return out
+
+
+def _near_details(doc: MapDoc, issues: list[str], reach: float = 48) -> list[int]:
+    """Detail brushes next to the first reported hole or invisible solid."""
+    at = next((json.loads(m.group(1)) for i in issues if (m := re.search(r"(?:at|around) (\[[^\]]+\])", i))), None)
+    if at is None:
+        return []
+    out = []
+    for e in doc.elements:
+        if e.kind == "brush" and e.params.get("csg") == "semisolid":
+            lo, hi = _bounds(doc, e)
+            if np.linalg.norm(np.maximum(0, np.maximum(lo - at, np.array(at) - hi))) < reach:
+                out.append(e.id)
+    return out
+
+
+def _reorder(doc: MapDoc, ids: list[int], late: bool) -> bool:
+    k, o = ("late", "early") if late else ("early", "late")
+    doc.bsp[k] = sorted(set(doc.bsp.get(k, ())) | set(ids))
+    doc.bsp[o] = [i for i in doc.bsp.get(o, ()) if i not in ids]
+    return bool(ids)
+
+
 # ------------------------------------------------------------------ candidate generation
 def candidates(doc: MapDoc, res: dict) -> Iterator[tuple[str, Mutation]]:
     vox: Voxels = res["vox"]
@@ -181,6 +254,13 @@ def candidates(doc: MapDoc, res: dict) -> Iterator[tuple[str, Mutation]]:
         for s in (1, -1):
             yield f"nudge portal #{pid} {'+' if s > 0 else '-'}{doc.grid:g}uu along its normal", \
                 lambda d, p=pid, s=s: nudge_portal(d, p, s) and _portal_ok(d, p, regions)
+    if res.get("dense"):
+        ids = _near_details(doc, res["dense_issues"])
+        for late in (True, False) if ids else ():  # the hand fix: rebuild the brushes at the hole, which re-orders them
+            yield (f"rebuild the detail at the hole {'last' if late else 'first'} (#{', #'.join(map(str, ids[:8]))})",
+                   lambda d, w=late: _reorder(d, ids, w))
+        for seed in range(1, 6):
+            yield f"other order of the detail brushes, seed {seed}", lambda d, s=seed: (d.bsp.update(detail_seed=s), True)[1]
     near = brushes_near(vox, res.get("bad_points", [])) if res.get("bad_points") else []
     for bid in near[:4]:
         yield f"move brush #{bid} as late as possible in CSG order (geometry unchanged)", lambda d, b=bid: move_legal(d, b, True)
