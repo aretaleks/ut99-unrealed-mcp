@@ -95,7 +95,7 @@ class Walk:
             if cls == "Kicker" and pr.get("KickVelocity"):
                 src = self.nearest(a["location"])
                 targets = self._kick_targets(np.array(a["location"], float), np.array(_vec3(pr["KickVelocity"])), src,
-                                             steer=400.0 if a.get("keep") else 160.0)  # keep: the player is still running
+                                             steer=600.0 if a.get("keep") else 160.0)  # keep: the player still runs or dodges
                 if src and targets:
                     for t, cost in targets.items():
                         self.extra.setdefault(src, []).append((t, cost))

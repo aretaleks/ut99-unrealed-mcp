@@ -1067,13 +1067,15 @@ def carved_away(d: MapDoc) -> list[tuple]:
     return out
 
 
-def kick_flight(d: MapDoc, e, sp=None) -> dict:
-    """Flight of a generated kicker through the design: where a standing player lands, how long it takes and how fast it is."""
+def kick_flight(d: MapDoc, e, sp=None, run: float = 0) -> dict:
+    """Flight of a generated kicker through the design: where a standing player lands, how long it takes and how fast it is.
+    run = the player's own speed towards the target on a keep_speed pad (400 running, 600 dodging); then any landing at the
+    target's level counts."""
     sp = sp or Space(d)
     p, v = np.array(e.params["location"], float), np.array(e.params["velocity"], float)
     if e.params.get("keep_speed"):  # lands wherever the player runs: fly towards the target at running speed
         t = np.array(e.params["target"][:2], float) - p[:2]
-        v[:2] = t / max(1.0, np.hypot(*t)) * min(400.0, np.hypot(*t) / max(0.1, e.params.get("time", 1.0)))
+        v[:2] = t / max(1.0, np.hypot(*t)) * (run or min(400.0, np.hypot(*t) / max(0.1, e.params.get("time", 1.0))))
     speed, body = float(np.hypot(*v[:2])), np.array([[x, y, z] for x, y in ((0, 0), (17, 0), (-17, 0), (0, 17), (0, -17)) for z in (-38, 0, 38)], float)
     t, hit = 0.0, None
     for _ in range(16):  # older pads: the player stands higher than the kicker
@@ -1096,7 +1098,60 @@ def kick_flight(d: MapDoc, e, sp=None) -> dict:
         t += 0.01
     g = np.array(e.params["target"], float)
     return {"time": round(t, 2), "speed": round(speed), "lands": p.round().astype(int).tolist(), "hit": hit,
-            "ok": abs(p[2] - 40 - g[2]) < 32 and float(np.hypot(*(p - g)[:2])) < 128}
+            "ok": abs(p[2] - 40 - g[2]) < 32 and (run > 0 or float(np.hypot(*(p - g)[:2])) < 128)}
+
+
+RUN, DODGE = 400.0, 600.0
+
+
+def _pad_flights(e, vzs, sp) -> list[tuple]:
+    """Free flights off a keep_speed pad towards its target, all in one batch: [(vz, player speed, first bump or None, landing or None)]"""
+    p0, T = np.array(e.params["location"], float), np.arange(1, 351) * 0.01
+    body = np.array([[x, y, z] for x, y in ((0, 0), (17, 0), (-17, 0), (0, 17), (0, -17)) for z in (-38, 0, 38)], float)
+    for _ in range(16):  # older pads: the player stands higher than the kicker
+        if (sp.state(p0 + body) == OPEN).all():
+            break
+        p0[2] += 4
+    u = np.array(e.params["target"][:2], float) - p0[:2]
+    u /= max(1.0, float(np.hypot(*u)))
+    runs = [(vz, s) for vz in vzs for s in (RUN, DODGE)]
+    C = np.stack([np.c_[p0[0] + u[0] * s * T, p0[1] + u[1] * s * T, p0[2] + vz * T - 475 * T * T] for vz, s in runs])
+    free = (sp.state((C[:, :, None] + body).reshape(-1, 3)) == OPEN).reshape(len(runs), len(T), -1).all(2)
+    out = []
+    for (vz, s), P, ok in zip(runs, C, free):
+        if ok.all():
+            out.append((vz, s, None, None))
+            continue
+        k = int(np.argmin(ok))
+        q = P[k - 1] if k else p0
+        down = P[k, 2] < q[2] and (sp.state(np.array([q[0], q[1], P[k, 2]]) + body) != OPEN).any()
+        at = q.round().astype(int).tolist()
+        out.append((vz, s, None, at) if down else (vz, s, at, None))
+    return out
+
+
+def _pad_fault(e, s: float, hit, land) -> str:
+    who = f"{'dodging' if s == DODGE else 'running'} ({s:.0f} uu/s) they "
+    if hit:
+        return who + f"bump into something at {hit}"
+    if land is None or abs(land[2] - 40 - e.params["target"][2]) >= 32:
+        return who + f"land at {land}, not on the target's level"
+    return ""
+
+
+def pad_faults(d: MapDoc, e, sp=None) -> list[str]:
+    """What goes wrong for players who run or dodge onto a keep_speed pad towards its target. Most players dodge onto pads
+    (community); on the pool maps such pads never hit a ceiling, except on Sprinta (research/kicker_dodge.py)."""
+    F = _pad_flights(e, [e.params["velocity"][2]], sp or Space(d))
+    return [x for x in (_pad_fault(e, s, hit, land) for _, s, hit, land in F) if x]
+
+
+def pad_apexes(d: MapDoc, e, sp=None) -> list[int]:
+    """Values of apex with which the pad works for running and dodging players."""
+    z, apex = e.params["location"][2], list(range(32, 289, 16))
+    vzs = [float(np.sqrt(1900 * (max(z, e.params["target"][2] + 40) + a - z))) for a in apex]
+    F = _pad_flights(e, vzs, sp or Space(d))
+    return [a for k, a in enumerate(apex) if not any(_pad_fault(e, *f[1:]) for f in F[2 * k:2 * k + 2])]
 
 
 def prop(kind: str, c, yaw: float, T: dict, tex: str = "", accent: str = "", seed: int = 0, count: int = 0,

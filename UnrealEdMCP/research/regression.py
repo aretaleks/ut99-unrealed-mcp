@@ -39,7 +39,7 @@ CHECKS = ["no spawns in the flag room", "no spawns with line of sight to own fla
 LINT = {"coplanar faces (missing polygons)": "Coplanar faces", "knife edges": "Knife edge", "flag height": "uu above the floor",
         "fake ramp over semisolid steps": "Fake-stairs ramp", "sky steps": "Sky step at", "cube skybox": "Sky room #",
         "props in doorways": "Prop in the way",
-        "slow kicker": "Slow kicker", "kicker misses": "misses its target", "cover at a kicker": "crowds kicker",
+        "slow kicker": "Slow kicker", "kicker misses": "misses its target", "pad fails runners or dodgers": "fails: ", "cover at a kicker": "crowds kicker",
         "carved-away solid": "is carved away",
         "doubled lift": "Doubled lift", "doubled kicker": "Doubled kicker", "invisible lift": "Invisible lift", "cramped opening": "Cramped: opening",
         "closed route": "Closed route"}

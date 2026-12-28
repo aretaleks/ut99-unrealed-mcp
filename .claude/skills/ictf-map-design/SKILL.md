@@ -40,6 +40,7 @@ Rules are tagged by where they come from:
 - **[community]** **Stairs must not be cut off.** Use `add_stairs(mode="subtract")` for stairwells: it carves one tunnel with a flat ceiling and puts solid steps in it. Don't build stairs from per-step carves: they leave jagged ceilings, and the flight disappears where it starts in an already open room.
 - **[community]** **No knife edges.** A door or corridor cut into a chamfered or rounded corner leaves a wall wedge that tapers to an edge.
 - **[community]** (CTF-Voltaic-v2) **Leave routes open and wide.** Don't close a gap between a column and a wall with a low wall. Keep 320+ in front of every doorway and 320+ on each side of a free-standing pillar. If a room is under ~900 wide, leave the pillar out.
+- **[data]** (FragMath heatmaps, one match on each of the eight most-played maps) **The whole length of the map is fought over.** Flag rooms take 20–36% of the deaths and the middle third 21–45%. Every stretch between the flags needs routes and cover, not only the middle.
 - **[community]** (CTF-Voltaic-v2) **No sharp wedges.** Don't let a corridor meet a room next to a large chamfer: keep the door off the chamfer or make the chamfer smaller.
   - Keep doors on the straight part of a wall (at least `corner_size` away from the corner).
   - Cut them square to the wall.
@@ -96,6 +97,7 @@ Rules are tagged by where they come from:
   - `add_kicker(x, y, floor_z, target)` makes a jump pad: the launch velocity is solved for UT gravity, so players land on `target`.
   - **[community]** (CTF-Voltaic) **A bouncer must be fast.** A slow, high arc makes the player an easy target. A pad that sets the speed throws at 450+ uu/s sideways with a low `apex` (32–64), so it stands about 450+ from its target for a rise of 192. Or use `keep_speed=True`, which only adds height. **[data]** Most pool kickers do that (Duku, Nuance99, Sprinta). Put the pad beside the running line with a wall behind it and no cover within 144, and aim it where the player goes on, for example into an upper passage.
   - **[community]** (CTF-Voltaic-v2) **Never two bouncers side by side.** Use one `keep_speed=True` pad between the ledges, so players choose the direction themselves (Duku).
+  - **[community]** **Plan omnidirectional pads for dodging players.** Most players dodge onto a pad and keep 600 uu/s (running is 400), so they fly half as far again. Nothing may be in the way at either speed: ceiling, beams, door frames, far wall. Line the pad up with the opening it serves; `add_kicker(keep_speed=True)` checks both speeds and names the `apex` values that work. **[data]** On Duku, Nuance99, Talya and BrokenLimits no such pad hits a ceiling at either speed (Sprinta's sometimes do).
   - **[community]** (CTF-Voltaic-v2) **One lift per purpose.** Two lifts to the same ledge look cluttered. Lifts may stand close when they do different jobs: Nuance99's centre lifts are for lift jumps to a much higher level (`add_lift(jump_to=...)`).
   - **[community]** **A lift must look like a lift** (Nuance99, Iztac, Acrony): a framed platform in its own texture, raised a little. **[data]** Nearly all of theirs are tucked into a corner, bay or shaft, 8–24 from the walls on two or three sides.
   - **[community]** **A bouncer must look like a bouncer.** A square block reads as cover or a step, not a jump pad. **[data]** None of the 197 kickers on 21 community maps sits on a block. Pads are thin (4–8uu; pedestals up to 29), round, octagonal or framed, 96–160 wide, with a glowing (unlit), marked or team-coloured centre and usually a coloured light just above. `add_kicker(pad=...)` builds these designs:
@@ -271,6 +273,7 @@ feel narrow in InstaGib.
 | Same cover in every room | Replace `add_stack` piles with different `add_prop` kinds; move some into corners. |
 | Slow kicker / misses its target / cover crowds it (lint) | Move the pad further from its target, lower `apex`, or `keep_speed=True`; aim past walls and beams; clear 144 round it. |
 | Doubled lift or kicker / invisible lift (lint) | Keep one per purpose, or one `keep_speed` pad between two ledges; rebuild the lift with `add_lift` in a corner or bay. |
+| Pad fails for running or dodging players (lint) | Use an `apex` the tool names, line the pad up with the opening, or make the ledge deeper. |
 | Cramped opening / closed route (lint) | Move the wall or deck 320+ from the door; remove the low wall. Check afterwards that no base-to-base sightline opened. |
 | Sharp corner / narrow gap (build report) | Smaller chamfer or shifted door; widen the gap to 256+ or close it. |
 | Solid carved away (lint) | A later carve removed it: build decks and pillars after the room they stand in, or `reorder_elements`. |

@@ -1091,8 +1091,9 @@ def add_kicker(x: float, y: float, floor_z: float, target: list[float], apex: fl
     slow and makes the player an easy target. A pad cancels the player's own speed, so it must throw at 450+ uu/s sideways:
     that needs about 450 distance for a rise of 192 (the tool warns and names the distance).
     keep_speed=True = the other community type (Duku, Nuance99, Sprinta): only height, players keep running and steer.
-    Two ledges on opposite sides of one spot: ONE keep_speed pad between them (apex 150-280, like Duku), never two pads side
-    by side. No two kickers within 600 (pool: 625 or more); refused.
+    Two ledges on opposite sides of one spot: ONE keep_speed pad between them, never two pads side
+    by side. Most players DODGE onto a pad (600 uu/s, not 400) and keep that speed: the flight is checked at both speeds for
+    ceilings, walls and the landing, and the tool names the apex values that work. Keep apex low and ledges 288+ deep. No two kickers within 600 (pool: 625 or more); refused.
     Place pads beside the running line with a wall behind and a free view of the target, no cover within 144, aimed the way
     the player goes on (into a passage, not at a wall). Use kickers
     (or add_teleporter) to reach elevated paths quickly instead of long ramps. The KickVelocity is solved for UT
@@ -1165,7 +1166,13 @@ def add_kicker(x: float, y: float, floor_z: float, target: list[float], apex: fl
     if not keep_speed and h < KICK_SPEED:
         note += (f" WARNING: slower than running, an easy target: put the pad at least {KICK_SPEED * T:.0f} from the target, lower "
                  "apex, or keep_speed=True")
-    if not f["ok"]:
+    if keep_speed:
+        bad = detail.pad_faults(d, els[0])
+        if bad:
+            fit = detail.pad_apexes(d, els[0])
+            note += " WARNING: " + "; ".join(bad) + (f". These apex values work: {fit}" if fit else
+                ". No apex works for both speeds: a dodge flies half as far again, so make the ledge deeper, move the pad, or clear the way")
+    elif not f["ok"]:
         note += f" WARNING: the player lands at {f['lands']}, not on the target" + (f"; bumps into something at {f['hit']}" if f["hit"] else "")
     return _added(*els) + f" (flight {T:.2f}s, " + ("keeps the player's speed" if keep_speed else f"horizontal {h:.0f}uu/s") + f", apex {top - 40:.0f})" + note
 
@@ -2268,7 +2275,9 @@ def _kicker_lint(d: MapDoc) -> list[str]:
         if not e.params.get("keep_speed") and f["speed"] < KICK_SPEED:
             out.append(f"Slow kicker #{e.id} at {at}: {f['speed']} uu/s sideways, {f['time']} s in the air, slower than running (400). "
                        "Move the pad further from its target, lower apex, or keep_speed=True")
-        if not f["ok"]:
+        if e.params.get("keep_speed"):
+            out += [f"Pad #{e.id} at {at} fails: {b}" for b in detail.pad_faults(d, e, sp)]
+        elif not f["ok"]:
             out.append(f"Kicker #{e.id} at {at} misses its target {e.params['target']}: lands at {f['lands']}"
                        + (f", bumps into something at {f['hit']}" if f["hit"] else ""))
         q = np.array(e.params["location"], float)
