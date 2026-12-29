@@ -25,6 +25,7 @@ import analysis  # noqa: E402
 import autofix  # noqa: E402
 import metrics as mmetrics  # noqa: E402
 import propkit
+import skeleton
 import stands
 import variety
 import rules  # noqa: E402
@@ -3163,10 +3164,25 @@ def add_force_field(min: list[float], max: list[float], texture: str = "XbpFX.in
 
 @mcp.tool()
 def compare_maps(names: list[str]) -> str:
-    """What several projects have in common: flag stand, team accent, floor heights, stair and ramp sizes, room plans, textures, lights
+    """What several projects have in common: skeleton (heights and lanes; pairs that are the same map underneath), flag stand, team accent, floor heights, stair and ramp sizes, room plans, textures, lights
     of each, and what repeats. Run it when making more than one map, and change whatever most of them share."""
     docs = {n: MapDoc.from_json((PROJECTS / f"{_safe_name(n)}.json").read_text(encoding="utf-8")) for n in names}
     return json.dumps(variety.compare(docs), indent=1)
+
+
+@mcp.tool()
+def skeleton_plan(names: list[str] | None = None) -> str:
+    """Run this BEFORE drawing a new map. The ways the most-played maps are put together (heights of flag, base and middle, lanes above
+    or beside each other), with measured numbers to aim for, sorted so that the ones least like the given projects (default: all) come
+    first. Pick one, write down a height for every room, then draw. map_metrics and compare_maps measure the result."""
+    names = names or [f.stem for f in PROJECTS.glob("*.json") if not f.stem.endswith(".patch")]
+    made = {}
+    for n in names:
+        f = PROJECTS / f"{_safe_name(n)}.json"
+        s = skeleton.measure(MapDoc.from_json(f.read_text(encoding="utf-8"))) if f.exists() else None
+        if s:
+            made[n] = s
+    return json.dumps(skeleton.plans(made), indent=1)
 
 
 @mcp.tool()

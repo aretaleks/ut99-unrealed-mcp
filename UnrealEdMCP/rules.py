@@ -108,6 +108,16 @@ def evaluate(m: dict) -> list[dict]:
             ">= 15% (the eight most-played maps 19-76%; pool: 14 of 18)",
             "one flat floor from wall to wall looks generic (CTF-Cenote). Give the flag room its own feature: add_flag_stage "
             "(stepped pyramid, sunken court or terrace), a pit, or walkways round it, and a landmark nobody else on the map has")
+    sk = m.get("skeleton")
+    if sk:
+        add("floors above each other", sk["floors above each other"] >= 0.07, f"{sk['floors above each other']:.0%} of the plan has a second floor above or below",
+            ">= 7% (all 16 pool maps, median 20%; seven of the first ten test maps 0-3%)",
+            "side-by-side lanes on their own floors make maps feel alike and flat. Let lanes cross above each other: a bridge or gallery over a room, "
+            "a passage under it, a deck round a hall (skeleton_plan)")
+        add("heights differ over the map", sk["height span"] >= 384, f"{sk['height span']} (flag {sk['flag above lowest floor']} above the lowest floor, mid "
+            f"{(sk['heights (10/50/90 %)']['mid'] or [0, 0, 0])[1]:+} against the flag)",
+            "384+ (15 of 16 pool maps, up to 896; Iztac's and Nuance99's flag stands 450-480 above the lowest floor)",
+            "one main floor with a step up and a step down is the generated look: choose a height plan before drawing (skeleton_plan)")
     pe = m.get("portal_exits")
     if pe:
         blind = [q for q in pe if q["view_ahead"] < 256 or q["progress"] is None or q["progress"] < 0.3]

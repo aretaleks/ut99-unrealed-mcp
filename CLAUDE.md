@@ -26,6 +26,7 @@ Guidance for Claude Code sessions in this repository: an MCP server (`unrealed`)
   | `stands.py` | Flag stands, room shapes, tunnels, planks, force fields |
   | `propkit.py` | More floor and wall props |
   | `variety.py` | Compares maps with each other |
+  | `skeleton.py` | How a map is put together: height profile, lanes, stacked floors; plans to choose from |
   | `render3d.py` | Textured pictures of a built `.unr`, look measurements |
   | `t3dimport.py` | T3D importer |
   | `ucc.py` | Headless UCC |

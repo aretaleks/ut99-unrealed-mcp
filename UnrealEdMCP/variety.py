@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from collections import Counter
 
+import skeleton
 import stands
 from mapgen import MapDoc
 
@@ -42,4 +43,8 @@ def compare(docs: dict[str, MapDoc]) -> dict:
         for v, n in c.most_common():
             if n > max(1, len(F) / 3) and key != "theme":
                 rep.append(f"{key}: {v} in {n} of {len(F)}")
-    return {"maps": F, "repeated": rep}
+    K = {n: s for n, d in docs.items() if (s := skeleton.measure(d))}
+    N = list(K)
+    pairs = sorted((round(skeleton.distance(K[a], K[b]), 2), a, b) for i, a in enumerate(N) for b in N[i + 1:])
+    same = [f"SKELETON: {a} and {b} are built alike ({v}; pool maps differ by 0.55 or more, typically 1.5)" for v, a, b in pairs if v < skeleton.ALIKE]
+    return {"repeated": same + rep, "skeletons": K, "maps": F}

@@ -12,6 +12,7 @@ Arguments: `$ARGUMENTS`. The first word is the map name (prefix `CTF-` if missin
 
 ## 1. Brief
 - **Style reference** ("like Klondike"): run `extract_layout("<reference map>")` and `layout_image("<reference map>")`. Take its scale, flag distance, number of levels, route count and symmetry as targets. Never copy the layout: the new map should *play* in that style, not *be* that map.
+- **Skeleton, before anything else:** run `skeleton_plan()` and take one that differs from your last maps (unless the brief names one). Write a height for every room, and say in the report which skeleton it is.
 - **Size:**
   - small: flag distance about 4,000uu (Duku-like);
   - medium: about 5,500uu (Klondike);
@@ -53,7 +54,7 @@ Follow "Building a map with the unrealed MCP" in the design skill:
 6. `build_map`.
 7. `render_view()`: look at the built map, compare with a reference map, improve bare rooms, rebuild.
 8. `map_metrics`.
-9. `compare_maps()` against your last maps: change what repeats (flag stand, accent, exits, middle, props).
+9. `compare_maps()` against your last maps: change what repeats (skeleton first, then flag stand, accent, exits, middle, props).
 
 Fix every FAIL, and WARNs where reasonable, then rebuild. The `build_map` report includes a texture summary, which must show 0 seams and 0 corner steps for the generated geometry (problems inside copied `add_asset` prefabs are listed separately under `from_copied_assets`).
 

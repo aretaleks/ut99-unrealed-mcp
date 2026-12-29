@@ -78,6 +78,21 @@ Rules are tagged by where they come from:
 - **[community]** (CTF-Byproduct]I[ remake) **No big open flag-room area.** One open space around the flag lets a few defenders cover every entrance at once (easy mass defence). Break it up with bridges, balconies or an upper deck crossing the base, and columns - the original's in-base bridges did this.
 - **[community]** (CTF-Byproduct]I[ remake) Bridges and balconies that look into the midfield must not reopen base-to-base sight: screen their open side with glass (a see-through blocker, `add_window` behind a glass prop) and hang cover (a gantry) above head height across the mid axis.
 
+**Skeleton: decide this first** (ten-map test)
+- **[community]** The most-played maps each have a distinct skeleton, and **heights are a main part of it**: Iztac and Acrony are wildly different in height, and their flags stand well above the lowest level. New stands, textures and props on the same skeleton still feel like the same map.
+- **[data]** (`research/skeletons.json`, 16 pool maps) The first ten test maps were mostly one skeleton: three side-by-side lanes (one low, one level, one high), a flat main floor, hardly any floor above another.
+
+  | | Pool | First ten test maps |
+  |---|---|---|
+  | Flag above the lowest floor | 0 (Entropic) to 480 (Nuance99) | 96-288 |
+  | Span of the floors | 288-896, median 448 | 160-448 |
+  | Middle against the flag | -320 (Iztac) to +448 (Rune) | -224 to +96 |
+  | Plan with a second floor above or below | 7-39%, median 20% | 0-3% on seven of ten |
+  | Difference between two maps (`skeleton.distance`) | median 1.5 | median 1.0, Perihelion - Longhaul 0.3 |
+- Run `skeleton_plan()` before drawing: eight ways to put a map together, the least used one first. Write down one height per room, then draw. Follow the numbers, never copy a map's plan.
+- "Not too many stories" still holds: the levels differ in height between maps, they don't pile up. Every level needs a quick way up (stair, lift, kicker), and lower floors under decks need two ways out.
+- **A long deck needs a bend at the flag**: a straight bridge from the flag to the middle gave a 4,400 view. Move the door sideways against the deck, or put a wall fin across the middle.
+
 **Layout structure** (from the review of the first generated map, CTF-Coldrush)
 - **[community]** Never build the map as one big open area with objects placed inside it. **Carve a network of distinct spaces into solid rock.** Each room has its own walls and ceiling, and rooms join through wide openings. "Open" means wide rooms and wide connections, not one hall.
   - **[data]** Real maps have a ceiling close above most of the play space: at most 57% of the floor has more than 640uu of headroom. A single 1024uu hall scores about 80%. `map_metrics` checks this as "rooms, not one big hall".
@@ -317,6 +332,7 @@ feel narrow in InstaGib.
 | Long view from the flag stand | Offset or bend the way out, or `add_force_field` in the opening. |
 | Portal exit faces a wall or dead end | `orient_spawns()`; if it stays, move the exit. |
 | Rectangular rooms (lint) | `add_room(shape=...)`, bigger uneven `corners`. |
+| `SKELETON: built alike` (`compare_maps`), floors not above each other, heights too even | Another skeleton from `skeleton_plan`: raise or sink the flag, lift or drop the middle, lay lanes over each other. Not fixable with dressing. |
 | Maps look alike (`compare_maps`) | Another flag stand, accent, room shapes, prop kinds, exits and middle. |
 | Flag room on one level / looks generic | `add_flag_stage` (another shape and landmark than on the last map), a pit, or walkways round the room. |
 | Flag room with equal doors | Widen one exit to 600+, narrow a side door to 320, take one up or down a level, close one wall, send one through a side room. |

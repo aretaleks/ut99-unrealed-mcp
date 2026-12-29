@@ -1186,6 +1186,9 @@ def compute(doc: MapDoc, res: float = 32, seed: int = 0) -> dict:
     rc = np.array(list(reach))
     centers = vox.lo + (rc + 0.5) * r
     zf = centers[:, 2] - r / 2  # floor height
+    if f1 in dist0:
+        import skeleton  # imports this module
+        out["skeleton"] = skeleton.from_walk(vox, flags, [f0, f1], dist0, dist1)
     out["walk_area_kuu2"] = round(len(rc) * r * r / 1000, 0)  # thousand uu^2
     out["extent_xy"] = [round(float(np.ptp(centers[:, 0]))), round(float(np.ptp(centers[:, 1])))]
     out["height_range"] = round(float(np.ptp(zf)))

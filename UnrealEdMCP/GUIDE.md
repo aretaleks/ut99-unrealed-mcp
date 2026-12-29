@@ -215,7 +215,8 @@ Run these **last**, after all carves, frames, stairs and platforms: they sample 
 | `add_planks(foot, top, boards=3, width=32)` | Narrow boards to dodge up. Shortcut only. |
 | `add_force_field(min, max, texture)` | See-through sheet that stops players and shots. |
 | `add_wall_prop(kind, center, facing, seed, team)` | Shield, chains, jar shelf, brace, buttress; fuse box, cables, vent, gauges (`propkit.py`). |
-| `compare_maps(names)` | What several maps have in common: exits, levels, middle, stands, props, textures, accents (`variety.py`). |
+| `skeleton_plan(names)` | Before drawing: eight ways the most-played maps are put together (heights, stacked lanes), least like your maps first (`skeleton.py`). |
+| `compare_maps(names)` | What several maps have in common: skeleton, exits, levels, middle, stands, props, textures, accents (`variety.py`). |
 
 **Style rules** (`detail.STYLE_ONLY`, `fits`): the tools refuse detail that doesn't belong to the map's theme and name the alternative. Torches, braziers, skulls, corbels and blind arches are ancient only; pipes, grates, glass panes, recessed / strip / ceiling lamps and the horizontal band are tech / industrial only. Pilasters and ribs become heavy stone blocks on ancient maps. For a map that mixes styles, switch with `set_map_info(theme=…)` between areas.
 
@@ -337,6 +338,8 @@ Each check returns PASS, WARN or FAIL with the measured value, the target and th
 
 | Check | Target | Source |
 |---|---|---|
+| Floors above each other | ≥ 7% of the plan has a second floor above or below, otherwise WARN | All 16 pool maps (median 20%); seven of the first ten test maps 0-3% |
+| Heights differ over the map | Floors span 384+, otherwise WARN | 15 of 16 pool maps (PryXon 288) |
 | flags connected | carrier route between flags **without crossing lava, slime or deep water** | rule |
 | every spawn reaches both flags | 0 unreachable | rule |
 | no spawns in the flag room | 0 within 1024uu walk of own flag | community, data (only Grudge breaks it) |
@@ -497,6 +500,7 @@ Texture alignment doesn't separate liked from disliked maps (liked Acrony, Klond
 |---|---|
 | `reference_ranges.json` | The liked-map and pool ranges `rules.py` uses. |
 | `pool_metrics.json` | All metrics per pool map. |
+| `skeletons.py` / `skeletons.json` | Skeletons of 16 pool maps (latest versions) and the ten test maps: height of the flag, height profile, lanes at three cuts, stacked floors. |
 | `pool_joined.json` | Metrics joined with preference and season stats. |
 | `fragmath_matches_sample.json` / `fragmath_season15.txt` | The source stats. |
 | `fragmath_season17.json` | Matches, grabs and caps per map, 180 pick-up matches read on 2026-12-28. All 17 maps played are in the measured pool. Most played: Iztac 21, Duku 19, Klondike 18, Anfractuous, Acrony and Command 17, Rune and Nuance99 16. Prefer these eight as references. |
@@ -793,3 +797,4 @@ The original map is never modified; every command writes a new version and keeps
 | **Ten-map test, batch 1** | Cataract, Sluice and Bergfried, not reviewed yet. One false alarm fixed: the joint between the two carves of a sunken `add_flag_stage` court read as solid, so the flag seemed to float (check and lint now sample just above and below each height). Open: mesh floors (`add_grate_floor`, 8 thick) are too thin for the walk model, which puts players in the shaft below. |
 | **Ten-map test, review of batch 1** | User: the maps are "same but different" (exits, levels, stairs, middles, flag stands, rectangular rooms, colour stripes, loose bricks and tomb-like tables), Sluice has a very long view from the flag and barrels in the way, Bergfried's portal faces a wall without an exit. New: six flag stands, room shapes, tunnels, planks, ramps instead of stairs, force fields, accents, 24 floor and 9 wall props, `compare_maps`. New checks: view from the flag stand, portal exits, rectangular rooms (lint; calibrated on generated maps only). The prop lint now covers crossings of passages, gates up to 1,024 wide and thin pieces such as headstones. |
 | **Ten-map test, batch 2** | Found while building Perihelion to Broodship, not reviewed yet: a rising ramp counted as "cramped"; bends of `add_tunnel` read as walls in the voxel model; `shape_walls` cut bays behind hanging wall props; door frames ignored the map's theme (metal gate in a crypt). A zone portal on the toe edge of a stair ramp let the zones merge: put it 8 or more to the side (`build_map` now moves such portals or warns). Ramps and planks ended in a knife edge exactly on the floor, which left holes in the BSP there on five of the seven maps: they now start with an 8 high foot. The trim strips of emblems and light fixtures share one texture mapping (`trim_face`), and `ledge` / `ruin` pillars are straight on a wider base instead of tapered. `layout_image` leaves out the sky room, which hid the plan. Open: the plans differ in shape, but most share one skeleton (flag room, gate, base room, mid, with one high route on one side and one low route on the other), which `compare_maps` doesn't measure. |
+| **Ten-map test, review of batch 2** | User: the maps still feel repeated. The most-played maps have distinct skeletons, and heights are one of the variables (Iztac, Acrony). Measured on the latest version of 16 pool maps: two pool maps differ by a median of 1.5, the ten test maps by 1.0, and seven of the ten had almost no floor above another. New: `skeleton.py`, `skeleton_plan`, a skeleton comparison in `compare_maps`, and two checks (floors above each other, heights differ). Rebuilt on other skeletons, not reviewed yet: Mastaba-v2 (high flag), Longhaul-v2 (deck over depth), Broodship-v2 (climb to the middle). Open: skies look alike on most generated maps. |
