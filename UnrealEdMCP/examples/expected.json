@@ -697,7 +697,7 @@
   "lint: floating wedge": "none",
   "lint: massive ramp": "FOUND",
   "lint: block landing": "FOUND",
-  "lint: portal on a visible face": "FOUND",
+  "lint: portal on a visible face": "none",
   "rooms can be told apart by their walls": "WARN",
   "cover differs from room to room": "PASS",
   "look: enemy colours": "none"
@@ -722,7 +722,7 @@
   "no shooting from base to base": "PASS",
   "rooms, not one big hall": "PASS",
   "no hiding pockets near the flags": "PASS",
-  "ramps: gentle on main routes, landings before walls": "FAIL",
+  "ramps: gentle on main routes, landings before walls": "WARN",
   "ramps are slabs, flush with floor and platforms": "FAIL",
   "flag stand isn't wide open": "PASS",
   "enough light": "PASS",
@@ -825,7 +825,7 @@
   "lint: floating wedge": "none",
   "lint: massive ramp": "FOUND",
   "lint: block landing": "none",
-  "lint: portal on a visible face": "FOUND",
+  "lint: portal on a visible face": "none",
   "rooms can be told apart by their walls": "WARN",
   "cover differs from room to room": "PASS",
   "look: enemy colours": "none"
@@ -1105,7 +1105,7 @@
   "no shooting from base to base": "PASS",
   "rooms, not one big hall": "PASS",
   "no hiding pockets near the flags": "PASS",
-  "ramps: gentle on main routes, landings before walls": "FAIL",
+  "ramps: gentle on main routes, landings before walls": "PASS",
   "ramps are slabs, flush with floor and platforms": "FAIL",
   "flag stand isn't wide open": "WARN",
   "enough light": "PASS",
@@ -1168,7 +1168,7 @@
   "no shooting from base to base": "PASS",
   "rooms, not one big hall": "PASS",
   "no hiding pockets near the flags": "PASS",
-  "ramps: gentle on main routes, landings before walls": "FAIL",
+  "ramps: gentle on main routes, landings before walls": "PASS",
   "ramps are slabs, flush with floor and platforms": "WARN",
   "flag stand isn't wide open": "PASS",
   "enough light": "PASS",
@@ -1707,7 +1707,7 @@
   "lint: floating wedge": "none",
   "lint: massive ramp": "none",
   "lint: block landing": "none",
-  "lint: portal on a visible face": "FOUND",
+  "lint: portal on a visible face": "none",
   "look: enemy colours": "none"
  }
 }

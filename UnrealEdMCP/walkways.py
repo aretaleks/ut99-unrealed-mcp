@@ -231,8 +231,8 @@ def room_at(sp: Space, r: dict, need: float = FRONT) -> tuple[float, float]:
     for p, dr in ((r["foot"], -r["up"]), (r["top"], r["up"])):
         T = np.arange(16, need + 1, 16.0)
         h = np.array([30.0, 60.0] + [-float(v) for v in range(2, 67, 8)])
-        P = np.array([[*(np.array(p[:2]) + dr * t), p[2] + v] for t in T for v in h])
-        s = (sp.state(P) == OPEN).reshape(len(T), len(h))
+        # just before and just after each step: a point exactly where the carves of room and doorway meet reads as closed
+        s = np.logical_and(*(sp.state(np.array([[*(np.array(p[:2]) + dr * (t + o)), p[2] + v] for t in T for v in h])) == OPEN for o in (-.7, .7))).reshape(len(T), len(h))
         stop = ~s[:, :2].all(1) | s[:, 2:].all(1)
         run = float(T[np.argmax(stop) - 1]) if stop.any() and stop.argmax() else 0.0 if stop.any() else float(T[-1])
         got.append(run)

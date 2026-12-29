@@ -190,7 +190,11 @@ def portal_on_face(doc: MapDoc, e, sp=None) -> list | None:
         return None
     P = G[:, :1] * a + G[:, 1:] * b + (V[0] @ n) * n
     sp = sp or texalign.Space(doc)
-    hit = (sp.state(P + 2 * n) == detail.OPEN) != (sp.state(P - 2 * n) == detail.OPEN)
+    def differs(Q):
+        return (sp.state(Q + 2 * n) == detail.OPEN) != (sp.state(Q - 2 * n) == detail.OPEN)
+    hit = differs(P)
+    if hit.any():  # a sloping ceiling that only crosses the plane differs on a strip 2 wide: a face in the plane is wider, both ways
+        hit[hit] = (differs(P[hit] + 3 * a) | differs(P[hit] - 3 * a)) & (differs(P[hit] + 3 * b) | differs(P[hit] - 3 * b))
     return P[hit].mean(0).round().astype(int).tolist() if hit.sum() >= 3 else None
 
 

@@ -114,6 +114,12 @@ def _spans(sp: Space, w, z_low: float, z1: float, reach: float, least: float) ->
     return out
 
 
+def _backed(sp: Space, w, u: float, half: float, za: float, zb: float) -> bool:
+    """Is there wall behind the whole piece? In front of a doorway the space is just as free, but the piece would stand in the way."""
+    P = np.array([w.at(u + q, -3, z) for q in np.linspace(-half, half, 5) for z in np.arange(za + 4, zb, 16)])
+    return bool((sp.state(P) != OPEN).all())
+
+
 def build(d: MapDoc, room: Room, kind: str, T: dict, reach: float = 0, drop: float = 0, spacing: float = 320, only: list[int] | None = None,
           texture: str = "", beam: str = "") -> tuple[list[tuple], list[str]]:
     if kind not in KINDS:
@@ -154,7 +160,7 @@ def build(d: MapDoc, room: Room, kind: str, T: dict, reach: float = 0, drop: flo
                     u = _g8((lo + (hi - lo) * (k + .5) / n) + w.length / 2) - w.length / 2
                     if kind == "attic":  # rafter: stands 16 proud of the slope, foot on the wall below it
                         out.append(_bar(w, u, 16, [(0, zk - 16 * drop / reach), (reach + 16, z1), (0, z1)], rib))
-                    else:  # bracket under the hanging wall
+                    elif _backed(sp, w, u, 20, zk - 60, zk):  # bracket under the hanging wall, not in the top of a doorway
                         out.append(_bar(w, u, 12, [(0, zk - 56), (8, zk - 56), (reach * .5 - 8, zk - 16), (reach * .5 - 8, zk), (0, zk)], rib))
         if not out:
             notes.append(f"#{room.id}: no free stretch of wall")
@@ -177,7 +183,7 @@ def build(d: MapDoc, room: Room, kind: str, T: dict, reach: float = 0, drop: flo
                 out.append(_bar(w, u, half, [(0, zk), (reach, z1), (reach - t, z1), (0, zk + t * drop / reach)], skin))
                 continue
             G = np.array([w.at(u + q, s, z) for q in (-half - 8, 0, half + 8) for s in (6, 40) for z in np.arange(z0 + 4, zk, 24)])
-            if (sp.state(G) == OPEN).all():  # a pier to the floor where nothing is in the way, 45 degree flanks
+            if (sp.state(G) == OPEN).all() and _backed(sp, w, u, half + 24, z0, zk):  # a pier to the floor where nothing is in the way, 45 degree flanks
                 foot = [(u - half - 24, 0), (u + half + 24, 0), (u + half, 24), (u - half, 24)]
                 out.append(solid(loft([w.at(q, s, z0) for q, s in foot], [w.at(q, s, zk) for q, s in foot]), "add", skin, "DetailTop"))
             out.append(_bar(w, u, half, [(0, zk), (24, zk), (reach, z1 - t), (reach, z1), (0, z1)], skin, "add"))

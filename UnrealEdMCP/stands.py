@@ -359,6 +359,8 @@ def connector_rooms(d: MapDoc) -> list[tuple]:
         p, (w, h) = e.params, hi[:2] - lo[:2]
         if p.get("csg") != "subtract" or p.get("group") not in (None, "", "Rooms") or p.get("room") or not (288 <= min(w, h) and max(w, h) <= 768 and w * h <= 400_000):
             continue
+        if np.ptp(np.sort(np.unique(V.round(), axis=0)[:, 2])[:4]) > 8:  # a sloping passage (add_tunnel) changes the level: that is its purpose
+            continue
         H = np.array(detail._hull([(round(a, 1), round(b, 1)) for a, b, _ in V]))
         if 1 - abs(sum(H[i - 1][0] * H[i][1] - H[i][0] * H[i - 1][1] for i in range(len(H)))) / 2 / (w * h) > .06:
             continue
