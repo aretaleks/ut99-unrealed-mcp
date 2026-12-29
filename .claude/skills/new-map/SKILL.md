@@ -13,7 +13,7 @@ Arguments: `$ARGUMENTS`. The first word is the map name (prefix `CTF-` if missin
 ## 1. Brief
 - **Style reference** ("like Klondike"): run `extract_layout("<reference map>")` and `layout_image("<reference map>")`. Take its scale, flag distance, number of levels, route count and symmetry as targets. Never copy the layout: the new map should *play* in that style, not *be* that map.
 - **Skeleton, before anything else:** run `skeleton_plan()` and take one that differs from your last maps (unless the brief names one). Write a height for every room, and say in the report which skeleton it is.
-- **Shape language, one line each before drawing:** ramps, stairs or a mix; the plan of every big room (not rectangles); the one or two `add_mass` kinds; the lift design and size; the shape of the middle and of the flag stand. None of them as on your last maps. Alien or futuristic: study `DM-Deck16][` first (`layout_image`, `render_view(path=...)`).
+- **Shape language, one line each before drawing:** ramps, stairs or a mix; the plan of every big room (not rectangles); the one or two `add_mass` kinds; the lift design and size; the shape of the middle and of the flag stand; the sky, or none. None of them as on your last maps. Alien or futuristic: study `DM-Deck16][` first (`layout_image`, `render_view(path=...)`).
 - **Size:**
   - small: flag distance about 4,000uu (Duku-like);
   - medium: about 5,500uu (Klondike);
@@ -34,7 +34,7 @@ Arguments: `$ARGUMENTS`. The first word is the map name (prefix `CTF-` if missin
   - fluids to see and hear, if the style allows: `add_grate_floor(liquid=...)`, `add_liquid_wall`, `add_fountain`;
   - hazards: `add_hazard_pit`, punishers only;
   - vistas: `add_window`;
-  - sky: `add_skybox`;
+  - sky: `add_skybox(design=...)`, another one than on the last maps, or none;
   - entrance frames in the map's style: `add_door_frame` (chamfer / round arch for ancient themes, square trim for tech);
   - room shapes, varied: uneven `corners`, `add_alcove`, then `shape_walls` (another pattern per room);
   - room dressing for every room, varied and in the map's own style: `dress_room`, plus 3–5 of the theme's details (pipes, ribs, grates, glass, reliefs, torches, broken bricks, low platforms);

@@ -28,6 +28,7 @@ Guidance for Claude Code sessions in this repository: an MCP server (`unrealed`)
   | `variety.py` | Compares maps with each other |
   | `skeleton.py` | How a map is put together: height profile, lanes, stacked floors; plans to choose from |
   | `mass.py` | Big structural shapes against empty volume: ribs, claws, columns, arches, truss towers |
+  | `skies.py` | Finished skies after the played maps |
   | `render3d.py` | Textured pictures of a built `.unr`, look measurements |
   | `t3dimport.py` | T3D importer |
   | `ucc.py` | Headless UCC |

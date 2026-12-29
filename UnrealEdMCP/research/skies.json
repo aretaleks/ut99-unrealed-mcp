@@ -1,0 +1,313 @@
+{
+ "CTF-Acrony-PG1-SA": {
+  "sky_rooms": [
+   {
+    "size": [
+     128.0,
+     128.0,
+     128.0
+    ],
+    "camera_above_floor": 121,
+    "room_textures": [
+     "Basicrok",
+     "HourIndus_conwallpads1"
+    ],
+    "pieces": 0,
+    "piece_textures": {}
+   },
+   {
+    "size": [
+     128.0,
+     128.0,
+     128.0
+    ],
+    "camera_above_floor": 121,
+    "room_textures": [
+     "Basicrok",
+     "HourIndus_conwallpads1"
+    ],
+    "pieces": 0,
+    "piece_textures": {}
+   }
+  ]
+ },
+ "CTF-Anfractuous-PG1": {
+  "sky_rooms": [
+   {
+    "size": [
+     4096.0,
+     4096.0,
+     4096.0
+    ],
+    "camera_above_floor": 16,
+    "room_textures": [
+     "BlueSky"
+    ],
+    "pieces": 6,
+    "piece_textures": {
+     "Cloud3NE": 2,
+     "bdr05ba": 1,
+     "wal07BA": 1,
+     "base02BA": 1,
+     "deco04BA": 1,
+     "bdr01BA": 1,
+     "BlueSky": 1,
+     "deco05BA": 1,
+     "lick_moon002": 1,
+     "Cloud1NE": 1,
+     "Cloud2NE": 1
+    }
+   }
+  ]
+ },
+ "CTF-BrokenLimits-PG1-SA": {
+  "sky_rooms": [
+   {
+    "size": [
+     1024.0,
+     1024.0,
+     384.0
+    ],
+    "camera_above_floor": 18,
+    "room_textures": [
+     "Ntskyt",
+     "grd"
+    ],
+    "pieces": 6,
+    "piece_textures": {
+     "Lnd2_3": 1,
+     "Lnd2_1": 1,
+     "Lnd2_1b": 1,
+     "Lnd2_2": 1,
+     "Skytst7": 1,
+     "SMoon": 1
+    }
+   }
+  ]
+ },
+ "CTF-Command-G1": {
+  "sky_rooms": []
+ },
+ "CTF-Duku-PG1-SA": {
+  "sky_rooms": [
+   {
+    "size": [
+     3840.0,
+     3072.0,
+     384.0
+    ],
+    "camera_above_floor": 18,
+    "room_textures": [
+     "Ntskyt",
+     "grd"
+    ],
+    "pieces": 6,
+    "piece_textures": {
+     "Lnd2_3": 1,
+     "Lnd2_1": 1,
+     "Lnd2_1b": 1,
+     "Lnd2_2": 1,
+     "Skytst7": 1,
+     "SMoon": 1
+    }
+   }
+  ]
+ },
+ "CTF-Entropic-PG1-SA": {
+  "sky_rooms": [
+   {
+    "size": [
+     768.0,
+     768.0,
+     768.0
+    ],
+    "camera_above_floor": 383,
+    "room_textures": [
+     "entropic_down",
+     "entropic_east",
+     "entropic_north",
+     "entropic_south",
+     "entropic_up",
+     "entropic_west"
+    ],
+    "pieces": 0,
+    "piece_textures": {}
+   }
+  ]
+ },
+ "CTF-Grudge-PG2": {
+  "sky_rooms": [
+   {
+    "size": [
+     1024.0,
+     1024.0,
+     1024.0
+    ],
+    "camera_above_floor": 448,
+    "room_textures": [
+     "city_bk",
+     "city_dn",
+     "city_ft",
+     "city_lf",
+     "city_rt",
+     "city_up"
+    ],
+    "pieces": 0,
+    "piece_textures": {}
+   }
+  ]
+ },
+ "CTF-Iztac-PG1-SA": {
+  "sky_rooms": [
+   {
+    "size": [
+     256.0,
+     256.0,
+     256.0
+    ],
+    "camera_above_floor": 128,
+    "room_textures": [
+     "D'sVskybox1",
+     "D'sVskybox2",
+     "D'sVskybox3",
+     "D'sVskybox4",
+     "D'sVskybox5",
+     "D'sVskybox6"
+    ],
+    "pieces": 0,
+    "piece_textures": {}
+   }
+  ]
+ },
+ "CTF-Klondike-PG1-SA": {
+  "sky_rooms": [
+   {
+    "size": [
+     1280.0,
+     1280.0,
+     512.0
+    ],
+    "camera_above_floor": 9,
+    "room_textures": [
+     "SnowFlorU01M102v2",
+     "miniammoledbase"
+    ],
+    "pieces": 12,
+    "piece_textures": {
+     "DPAN4": 2,
+     "DPAN1": 2,
+     "DPAN2": 2,
+     "DPAN3": 2,
+     "FLARE10": 2,
+     "raincloudbn2": 1,
+     "Moon": 1
+    }
+   }
+  ]
+ },
+ "CTF-Nuance99-PG1-SA": {
+  "sky_rooms": [
+   {
+    "size": [
+     1446.0,
+     1446.0,
+     1024.0
+    ],
+    "camera_above_floor": 616,
+    "room_textures": [
+     "lbsky2_bk",
+     "lbsky2_dn",
+     "lbsky2_ft",
+     "lbsky2_lf",
+     "lbsky2_rt",
+     "lbsky2_up"
+    ],
+    "pieces": 0,
+    "piece_textures": {}
+   }
+  ]
+ },
+ "CTF-Overflow-PG1-SA": {
+  "sky_rooms": []
+ },
+ "CTF-PryXon-SA-RE3": {
+  "sky_rooms": [
+   {
+    "size": [
+     1024.0,
+     1024.0,
+     1024.0
+    ],
+    "camera_above_floor": 405,
+    "room_textures": [
+     "STARSBG"
+    ],
+    "pieces": 4,
+    "piece_textures": {
+     "Earth": 1,
+     "nebula3": 1,
+     "newneb1": 1,
+     "3e": 1
+    }
+   }
+  ]
+ },
+ "CTF-Rankin-PG2-SA": {
+  "sky_rooms": []
+ },
+ "CTF-Rune-RTE4": {
+  "sky_rooms": [
+   {
+    "size": [
+     2048.0,
+     2048.0,
+     512.0
+    ],
+    "camera_above_floor": 2,
+    "room_textures": [
+     "SkytstAX",
+     "sd_Floor1"
+    ],
+    "pieces": 12,
+    "piece_textures": {
+     "Lnd2_2": 2,
+     "Lnd2_4": 2,
+     "Lnd2_3": 2,
+     "SkytstAX": 2,
+     "Lnd2_1": 1,
+     "Lnd2_1b": 1,
+     "waterpc": 1,
+     "moon-2": 1
+    }
+   }
+  ]
+ },
+ "CTF-Sprinta-SA-RE3": {
+  "sky_rooms": [
+   {
+    "size": [
+     3072.0,
+     3072.0,
+     1536.0
+    ],
+    "camera_above_floor": 202,
+    "room_textures": [
+     "NCld",
+     "cloud1a"
+    ],
+    "pieces": 27,
+    "piece_textures": {
+     "Win-blue2": 16,
+     "Win-gren": 7,
+     "Win-gray": 5,
+     "Red-lit2": 5,
+     "SkylineA1": 4,
+     "Lite1": 1
+    }
+   }
+  ]
+ },
+ "CTF-Talya-PG1": {
+  "sky_rooms": []
+ }
+}

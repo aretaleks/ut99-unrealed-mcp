@@ -26,7 +26,7 @@ def fingerprint(d: MapDoc) -> dict:
             "portals": sum(e.kind == "teleporter" and bool(e.params.get("url")) for e in d.elements),
             "planks": sum(group(p) == "Planks" for p in B), "force fields": sum(group(p) == "ForceField" for p in B)}
     return {"flag stand": sorted(design), "lifts": sorted({f"{e.params.get('design') or 'plate'} {min(e.params['size'][:2]):.0f}x{max(e.params['size'][:2]):.0f}" for e in d.elements if e.kind == "mover"}),
-            "big shapes": sorted({p["design"] for p in B if group(p) == "Mass" and p.get("design")}), "team colour": d.accent or "belt", "theme": d.theme,
+            "big shapes": sorted({p["design"] for p in B if group(p) == "Mass" and p.get("design")}), "sky": sorted({p.get("sky_design") or p.get("texture") for p in B if group(p) == "SkyBox" and p.get("csg") == "subtract"}), "team colour": d.accent or "belt", "theme": d.theme,
             "floor levels": [z for z, n in floors.most_common(5)], "ways up": {k: v for k, v in ways.items() if v},
             "stair widths": sorted({round(min(p["size"][:2])) for p in tun}), "room plans": dict(plans), "plain rectangles": stands.plain_rooms(d)["share"],
             "wall details": sorted({group(p)[6:] for p in B if group(p).startswith("Detail")}), "props": sorted(k.replace("Prop_", "") for k in props),

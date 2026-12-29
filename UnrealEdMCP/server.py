@@ -39,6 +39,7 @@ import layout as mlayout  # noqa: E402
 import assets as massets  # noqa: E402
 import flair  # noqa: E402
 import mass  # noqa: E402
+import skies  # noqa: E402
 import detail  # noqa: E402
 import render3d  # noqa: E402
 import mapgen  # noqa: E402
@@ -462,8 +463,8 @@ def add_arc_corridor(center: list[float], inner_radius: float, outer_radius: flo
 
 
 @mcp.tool()
-def add_skybox(texture: str, width: float = 6144, height: float = 384, pan: str = "u", unlit: bool = True,
-               tex_scale: float = 1.0, clouds: str = "", location: list[float] | None = None) -> str:
+def add_skybox(texture: str = "", width: float = 6144, height: float = 384, pan: str = "u", unlit: bool = True,
+               tex_scale: float = 1.0, clouds: str = "", location: list[float] | None = None, design: str = "", turn: float = 0) -> str:
     """Sealed sky room far away from the map with a SkyZoneInfo; every surface flagged sky (add_box/add_room
     sky=[...]) shows it. Built like Duku's: a FLAT, WIDE room (width x width x height) with the sky camera just
     above its floor, so looking up you see one ceiling - its walls stay within ~6 deg of the horizon, below what
@@ -472,10 +473,25 @@ def add_skybox(texture: str, width: float = 6144, height: float = 384, pan: str 
     translucent, panning texture for a second layer under the ceiling (Duku: GenFluid.Sky.Skytst7), for depth.
     UnrealEd's 3D view draws sky faces with their own texture, not the sky: check the sky in-game.
     Typical textures: GenFluid.sky.Ntskyt (Duku), SkyBox.Effects.NCld (clouds), SkyBox.Effects.nebula,
-    GenFluid.cloud1/cloud2. One skybox per map."""
+    GenFluid.cloud1/cloud2. One skybox per map.
+    design = a finished sky after the played maps; without texture and design you get the fitting one your latest maps used least:
+      'night' stars, moon, ridge (Duku) | 'day' blue, white clouds | 'overcast' (Klondike) | 'dusk' orange, low sun | 'red' dark red, red moon
+      'storm' two layers | 'space' planet and nebulas all round (PryXon) | 'mars' big ochre planet | 'islands' floating rocks | 'city' skyline (Sprinta)
+    turn = degrees its moon, planets or towers are turned by: put them where the sky openings look. Match the outdoor lights to the returned hue."""
     d = doc()
     if any(e.kind == "zone" and e.params.get("type") == "sky" for e in d.elements):
         return "Map already has a skybox"
+    if not texture:
+        design = design or _fresh_sky(detail.map_style(d))
+        if design not in skies.SKIES:
+            raise ValueError(f"design must be one of {list(skies.SKIES)}")
+        cube = skies.SKIES[design].get("cube")
+        b = d.bounds()
+        mid = location or [0, 0, (b[1][2] if b else 0) + (cube or height) / 2 + 512]
+        els, cam = skies.build(d, design, d.snapv(mid), _tex_size, width, height, turn=turn)
+        els.append(d.add("zone", type="sky", name="Sky", location=cam))
+        hue, sat = skies.SKIES[design]["light"]
+        return _added(*els) + f" | sky '{design}': {skies.SKIES[design]['note']}; outdoor lights: hue {hue}, saturation {sat}"
     if height > width / 12:
         raise ValueError("Keep the sky room flat (height <= width / 12): taller rooms show their walls and corners")
     if location is None:
@@ -2384,6 +2400,17 @@ LIFT_DESIGNS = ("plate", "grate", "planks", "octagon", "piston")
 LIFT_WOOD = ("Mine.Floor.Woodmai2", "ShaneChurch.Woodf2")
 
 
+def _fresh_sky(theme: str) -> str:
+    """The sky among those that fit the style that the latest projects used least."""
+    fit = skies.FITS.get(theme, tuple(skies.SKIES))
+    n = dict.fromkeys(fit, 0)
+    for k, f in enumerate(sorted(PROJECTS.glob("*.json"), key=lambda f: -f.stat().st_mtime)[:12]):
+        if f.stem != STATE["name"]:
+            for u in set(re.findall(r'"sky_design": "(\w+)"', f.read_text(encoding="utf-8"))) & set(n):
+                n[u] += 12 - k
+    return min(fit, key=lambda q: n[q])
+
+
 def _fresh_lift(theme: str) -> str:
     """The lift design that this project and the latest ones used least, among those that fit the style."""
     fit = {"ancient": ("planks", "octagon", "piston", "plate"), "alien": ("octagon", "piston", "grate"), "tech": ("grate", "piston", "octagon", "plate")}.get(
@@ -2575,7 +2602,8 @@ def _lint(d: MapDoc) -> list[str]:
                        "jitter). Make the steps csg='add' (add_stairs does this now)")
     # CTF-Slumgate: a cube skybox shows its edges and corners overhead; Duku's sky room is 3840 x 3072 x 384
     for e in d.elements:
-        if e.kind == "brush" and e.params.get("group") == "SkyBox" and e.params.get("shape") == "box":
+        if e.kind == "brush" and e.params.get("group") == "SkyBox" and e.params.get("shape") == "box" and e.params.get("csg", "subtract") == "subtract" \
+                and e.params.get("sky_design") not in ("space", "mars"):  # stars all round: no edges to see
             sx, sy, sz = e.params["size"]
             if sz > min(sx, sy) / 8:
                 out.append(f"Sky room #{e.id} is {sx:.0f} x {sy:.0f} x {sz:.0f}: too tall for its width, so its walls "
