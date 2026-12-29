@@ -20,6 +20,8 @@ DESIGNS = {
     "ledge": "Iztac / Anfractuous: a cut-cornered ledge jutting from the back wall off centre, a diagonal ramp down, a column in front",
     "pier": "Talya: the flag stands where two raised walks cross, lower ground in the corners, screens between",
     "ruin": "Rune: a hall split by broken walls in front of and behind the flag, a raised terrace along one side",
+    "cradle": "own design: an eight-sided dish under curved claws",
+    "prow": "own design: a ship's bow pointing at the attackers",
     "pillars": "Acrony: a platform between two heavy leaning pillars, ramps falling off its sides and a tapering one in front",
 }
 
@@ -80,7 +82,8 @@ def stand(d: MapDoc, room: "detail.Room", design: str, facing: str, h: float, T:
         out.append(solid(loft(q(r0, z - 16), q(r0, top + 48)), "add", tex or T["relief"], "FlagPillar"))
         out.append(solid(loft(q(r1, z), q(r1, room.z1 + 16)), "add", tex or T["relief"], "FlagPillar"))
     B, w2 = 16, W / 2 + 16  # into the walls: no face in a wall's plane
-    need = {"walk": (832, 864), "ramp": (384 + run + 192, 832), "ledge": (352 + run + 256, 832), "pier": (896, 896), "ruin": (832, 768), "pillars": (896, 1200)}[design]
+    need = {"walk": (832, 864), "ramp": (384 + run + 192, 832), "ledge": (352 + run + 256, 832), "pier": (896, 896), "ruin": (832, 768), "pillars": (896, 1200),
+            "cradle": (g16(2 * (400 + run * .6)), g16(2 * (400 + run * .6))), "prow": (944, 2 * (240 + run) + 64)}[design]
     if D < need[0] or W < need[1]:
         raise ValueError(f"'{design}' needs a room {need[0]:.0f} deep (along {facing}) and {need[1]} wide; this one is {D:.0f} x {W:.0f}")
     if design == "walk":
@@ -146,6 +149,24 @@ def stand(d: MapDoc, room: "detail.Room", design: str, facing: str, h: float, T:
         wall(uf + 176, -160, 160, (200, 264, 232, 136))
         wall(uf - 232, -w2, -96, (248, 296, 168, 72))
         spot, lev = (uf, 0), {"the terrace side, rear half": top, "everything else": z}
+    elif design == "cradle":
+        a, c = 160, g16(D / 2 - (64 if D > 2 * (160 + run) + 384 else 0))
+        ring = lambda q, zz: [(*F.xy(c + q * math.cos(k), q * math.sin(k)), zz) for k in np.arange(8) * math.pi / 4 + math.pi / 8]  # noqa: E731
+        k8 = 1 / math.cos(math.pi / 8)
+        r0, r1, r2 = ring((a + run) * k8, base), ring((a + run) * k8, z + 8), ring(a * k8, top)  # one solid: two stacked ones leave holes in the BSP
+        out.append(solid([r0, r2] + loft(r0, r1)[2:] + loft(r1, r2)[2:], "add", floor, g, tex_scale=1.0, route="main"))
+        import mass
+        yaw = math.degrees(math.atan2(F.d[1], F.d[0]))
+        out += mass.build("claws", F.xy(c, 0), z, min(room.z1 - 32, top + 288), yaw, 2 * (a + g16(run * .6)), 0, 56, 4, T["relief"], T["trim"])
+        spot, lev = (c, 0), {"all doors": z}
+    elif design == "prow":
+        a, tip, p = 240, 592, 240
+        plate([(-B, -a), (p, -a), (tip, -56), (tip, 56), (p, a), (-B, a)])
+        ramp([(p - 224, a + run), (p, a + run)], [(p - 224, a), (p, a)], z, top)
+        ramp([(p - 224, -a - run), (p, -a - run)], [(p - 224, -a), (p, -a)], z, top)
+        ramp([(tip + run, -56), (tip + run, 56)], [(tip, -56), (tip, 56)], z, top) if D > tip + run + 256 else None
+        out.append(slab([F.xy(*q) for q in ((tip - 208, -40), (tip - 160, -56), (tip - 160, 56), (tip - 208, 40))], base, top + 88, "add", T["relief"], "FlagScreen"))
+        spot, lev = (176, 0), {"back wall beside the platform and all other doors": z}
     else:  # pillars
         u0, a = 256, g16(W * .24)
         u1 = u0 + 320
@@ -254,7 +275,10 @@ def section(profile: str, w: float, h: float) -> list[tuple[float, float]]:
         return [(w / 2, 0)] + [(w / 2 * math.cos(t), s + (h - s) * math.sin(t)) for t in np.linspace(0, math.pi, 7)] + [(-w / 2, 0)]
     if profile == "lean":  # walls leaning in: a mine or a crypt
         return [(w / 2, 0), (w / 2 - w * .14, h), (-w / 2 + w * .14, h), (-w / 2, 0)]
-    raise ValueError("profile: 'cut', 'vault' or 'lean'")
+    if profile == "hex":  # narrow floor and ceiling, walls bulging out half way up: alien hull
+        c = round(min(w * .16, 64) / 8) * 8
+        return [(w / 2 - c, 0), (w / 2, h * .4), (w / 2 - c * 1.75, h), (-w / 2 + c * 1.75, h), (-w / 2, h * .4), (-w / 2 + c, 0)]
+    raise ValueError("profile: 'cut', 'vault', 'hex' or 'lean'")
 
 
 def tunnel(points, width: float, height: float, profile: str, texture: str, faces: dict, group: str) -> list[tuple]:
@@ -341,6 +365,35 @@ def flag_view(d: MapDoc, solid_at, flags: dict, reach: float = 4800, step: float
             if L[i] > best[0]:
                 best = [round(float(L[i])), round(float(np.degrees(A[i]))), [round(float(v)) for v in p]]
         out[t] = best
+    return out
+
+
+def connector_rooms(d: MapDoc) -> list[tuple]:
+    """Bare rectangular boxes, 288-768 each way, between two or three openings, with nothing built in them and one floor level:
+    [(id, width, depth)] (CTF-Broodship-v2: "pointless looking rectangular small connecting rooms")."""
+    B = []
+    for e in d.elements:
+        p = e.params
+        if e.kind != "brush" or p.get("shape") not in ("box", "prism", "mesh", "cylinder", "wedge") or int(p.get("poly_flags") or 0) & 0x04000001:
+            continue
+        loc, polys = d.brush_polys(e)
+        V = np.array([v for q in polys for v in q.verts], float) + np.array(loc, float)
+        B.append((e, V.min(0), V.max(0), V))
+    out = []
+    for e, lo, hi, V in B:
+        p, (w, h) = e.params, hi[:2] - lo[:2]
+        if p.get("csg") != "subtract" or p.get("group") not in (None, "", "Rooms") or p.get("room") or not (288 <= min(w, h) and max(w, h) <= 768 and w * h <= 400_000):
+            continue
+        H = np.array(detail._hull([(round(a, 1), round(b, 1)) for a, b, _ in V]))
+        if 1 - abs(sum(H[i - 1][0] * H[i][1] - H[i][0] * H[i - 1][1] for i in range(len(H)))) / 2 / (w * h) > .06:
+            continue
+        touch = [(f, a, b) for f, a, b, _ in B if f is not e and (a <= hi + 1).all() and (lo <= b + 1).all()]
+        big = any(f.params.get("csg") == "subtract" and (np.minimum(b, hi) - np.maximum(a, lo))[:2].min() > 128 for f, a, b in touch)
+        built = any(f.params.get("csg") in ("add", "semisolid") and not str(f.params.get("group") or "").startswith(("Detail", "Stairs", "Ramps", "Door", "Wall_", "Prop_"))
+                    and (np.minimum(b, hi) - np.maximum(a, lo)).min() > 32 for f, a, b in touch)
+        doors = sum(f.params.get("csg") == "subtract" and not str(f.params.get("group") or "").startswith("Detail") for f, a, b in touch)
+        if not big and not built and 2 <= doors <= 4:
+            out.append((e.id, round(w), round(h)))
     return out
 
 

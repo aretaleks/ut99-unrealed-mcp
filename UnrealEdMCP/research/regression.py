@@ -34,7 +34,7 @@ CHECKS = ["no spawns in the flag room", "no spawns with line of sight to own fla
           "no plain placeholder blocks", "no big empty rooms", "flags stand on the floor", "no knife edges between carves",
           "raised walkways climbable from both ends", "flag rooms have more than one level", "no long view from the flag stand", "portal exits look along a way out", "flag-room exits leave on different heights", "flag-room exits differ in width", "prefer shorter sightlines", "no shooting from base to base",
           "rooms, not one big hall", "no hiding pockets near the flags",
-          "ramps: gentle on main routes, landings before walls", "enough light", "flag room has many entrances"]
+          "ramps: gentle on main routes, landings before walls", "enough light", "flag room has many entrances", "open volume is shaped", "floors above each other", "heights differ over the map"]
 
 
 LINT = {"coplanar faces (missing polygons)": "Coplanar faces", "knife edges": "Knife edge", "flag height": "uu above the floor",
@@ -43,7 +43,7 @@ LINT = {"coplanar faces (missing polygons)": "Coplanar faces", "knife edges": "K
         "slow kicker": "Slow kicker", "kicker misses": "misses its target", "pad fails runners or dodgers": "fails: ", "cover at a kicker": "crowds kicker",
         "carved-away solid": "is carved away",
         "doubled lift": "Doubled lift", "doubled kicker": "Doubled kicker", "invisible lift": "Invisible lift", "cramped opening": "Cramped: opening",
-        "closed route": "Closed route", "portals side by side": "Portals side by side", "portal far or flat": "Portal #", "portal in the open": "Portal in the open", "rectangular rooms": "Rectangular rooms"}
+        "closed route": "Closed route", "portals side by side": "Portals side by side", "portal far or flat": "Portal #", "portal in the open": "Portal in the open", "rectangular rooms": "Rectangular rooms", "pointless small rooms": "Pointless small rooms"}
 
 
 def one(f: Path) -> tuple[str, dict]:

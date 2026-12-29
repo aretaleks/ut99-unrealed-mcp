@@ -108,6 +108,12 @@ def evaluate(m: dict) -> list[dict]:
             ">= 15% (the eight most-played maps 19-76%; pool: 14 of 18)",
             "one flat floor from wall to wall looks generic (CTF-Cenote). Give the flag room its own feature: add_flag_stage "
             "(stepped pyramid, sunken court or terrace), a pit, or walkways round it, and a landmark nobody else on the map has")
+    ot = m.get("open_tall_pct")
+    if ot is not None:
+        add("open volume is shaped", ot <= 12, f"{ot}% of the floor has nothing within 256 and 384+ of air above {m.get('open_tall_spots', [])[:4]}",
+            "<= 12% (15 of 16 pool maps 1-10%; Command, outdoors, 26%)",
+            "a big room that feels empty (CTF-Longhaul-v2) needs structure, not props: add_mass (ribs, columns, arches, truss towers, hanging "
+            "bulkheads), a deck, a raised floor with ramps, a lower ceiling over part of it")
     sk = m.get("skeleton")
     if sk:
         add("floors above each other", sk["floors above each other"] >= 0.07, f"{sk['floors above each other']:.0%} of the plan has a second floor above or below",

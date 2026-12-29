@@ -78,6 +78,12 @@ THEMES: dict[str, dict] = {
         "relief": "Ancient.Base.STONTSTC",
         "rubble": "Ancient.Base.CRUNCHYB", "bracket": "Ancient.Base.STONTSTK",
         "wall_light": ["Ancient.Base.STONTSTC", 32, 64], "ceiling_light": ["SkyCity.Light.LiteBotm", 64, 64], "fixture": "torch"},
+    "alien": {  # organic hull (CTF-Broodship-v2 review): ribs, spines and glowing slits; ramps, no stairs
+        "trim": "Queen.Pillar.Qbm3", "beam": "Queen.Pillar.Q_spn", "plinth": "Queen.Deco.Q_pips2", "wainscot": "Queen.Wall.Qwl1",
+        "pilaster": "Queen.Base.Qbs2", "ceiling": "Queen.Ceiling.Qcl", "pipe": "Queen.Deco.Q_pips2", "collar": "Queen.Pillar.Qbm1",
+        "grate": "Skaarj.Mask.Jebwlg2f", "deck": "Queen.Base.Qbbs3", "glass": "Coret_FX.Glass.SpecGlas", "recess": "Queen.Base.Qbs9",
+        "batter": "Queen.Base.Qbbs3", "relief": "Queen.Base.Qbbs3", "rubble": "Queen.Base.Qbbs1", "bracket": "Queen.Pillar.Qbm1",
+        "wall_light": ["Queen.Light.Qlght", 32, 128], "ceiling_light": ["Queen.Light.Qlgt2", 32, 128], "fixture": "recessed"},
 }
 FLAME = "HubEffects.TorchFire"
 GLOW = "UWindow.WhiteTexture"  # Nuance99's light inlays
@@ -97,11 +103,12 @@ _SWAP = {a.lower(): b for p in TEAM_PAIRS for a, b in (p, p[::-1])}
 # What a theme's roles become in a team's base (red version). emblem = wall panel with the team's symbol.
 TEAM_ROLES = {"tech": {"pilaster": "SGTech1.Pillars.SG_pillarCROSSr", "belt": "RainFX.TStepRed", "emblem": "CTF.Starship.Wall4_red"},
               "industrial": {"belt": "RainFX.TStepRed", "emblem": "CTF.DecayedS.Dwall_red"},
+              "alien": {"belt": "CTF.Skaarj.Ewl_red", "emblem": "CTF.Skaarj.Eps_red"},
               "ancient": {"belt": "Ancient.Base.A_bs3", "recess": "Ancient.Base.A_bs3", "emblem": "CTF.Ancient.Anc_red"}}
 # Ten-map test: the same red stripe round every base made maps look alike. Each map carries its team colour somewhere else.
 ACCENTS = {"belt": "belt", "plinth": "plinth", "pillars": "pilaster", "wainscot": "wainscot", "cornice": "cornice", "bays": "recess", "banners": "", "lights": ""}
 ACCENT_PART = {"plinth": "plinth", "pillars": "pilasters", "wainscot": "wainscot", "cornice": "cornice", "belt": "belt"}  # wall part that shows it
-TEAM_CLOTH = {"tech": "RainFX.TwallRed", "industrial": "RainFX.TwallRed", "ancient": "Ancient.Base.A_bs3"}
+TEAM_CLOTH = {"tech": "RainFX.TwallRed", "alien": "CTF.Skaarj.Ewl_red", "industrial": "RainFX.TwallRed", "ancient": "Ancient.Base.A_bs3"}
 
 
 WALL_PANELS = {  # framed pictures on a wall: [texture, glows]
@@ -116,6 +123,8 @@ WALL_PANELS = {  # framed pictures on a wall: [texture, glows]
                      "monitor": ["Mine.Panel.MSCREEN1", False],
                      "vent": ["DecayedS.Deco.DDuct2", False],
                      "wiring": ["DecayedS.Wall.Wirewal6", False]},
+    "alien": {"screen": ["Skaarj.Panel.A_a2", True], "organ": ["Queen.Deco.Qv", False], "vent": ["Skaarj.Deco.E_vent3", False],
+              "console": ["Skaarj.Panel.Emipnl", True], "slit": ["Skaarj.Deco.Ehlight1", True]},
     "ancient": {"mask": ["Ancient.Deco.az-1A", False],
                   "disc": ["Ancient.Deco.az-3a", False],
                   "rose_window": ["NaliCast.Window.orn2", True],

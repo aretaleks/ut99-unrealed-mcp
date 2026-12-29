@@ -93,6 +93,14 @@ Rules are tagged by where they come from:
 - "Not too many stories" still holds: the levels differ in height between maps, they don't pile up. Every level needs a quick way up (stair, lift, kicker), and lower floors under decks need two ways out.
 - **A long deck needs a bend at the flag**: a straight bridge from the flag to the middle gave a 4,400 view. Move the door sideways against the deck, or put a wall fin across the middle.
 
+**Shape: from the Broodship-v2 / Longhaul-v2 / Mastaba-v2 reviews**
+- **[community]** **Alien and futuristic maps: ramps by default.** Boxed stairs looked awkward and generic in an alien ship. A mix of ramps and stairs is fine on some maps; decide it per map. `add_stairs` makes ramps on `tech` and `alien` maps unless `style="stairs"`.
+- **[community]** **DM-Deck16][ is the example for alien and futuristic maps.** **[data]** No stairs at all: ramps of 21-27 degrees. 20 of its 34 carves aren't boxes, 45-degree cuts everywhere, calm 256 px metal, long strip lights along the cut edges, slime at the bottom, two 288 x 288 x 16 see-through mesh lifts. Use its shapes and materials, not its plan. `new_map(theme="alien")` has organic textures (`Queen`) and glowing slits; `theme="tech"` with `UTtech2` textures comes closest to Deck16.
+- **[community]** **No small box rooms that only join two others.** Join the neighbours directly, or bend one `add_tunnel` (`hex`, `vault`, `cut`) through. A room earns its place with its own plan, level or purpose. The lint lists them as "Pointless small rooms".
+- **[community]** **Too open? Build structure, don't add props.** `add_mass`: `ribcage`, `claws`, `flare`, `blade`, `arch`, `bulkhead`, `tower`, `pylon`; also decks, raised floors with ramps, a lower ceiling over part of the room. **[data]** Floor with nothing within 256 and 384+ of air above: 1-10% on 15 of 16 pool maps (Command, outdoors, 26%), Longhaul-v2 14%.
+- **[community]** **The middle and the flag stand carry the map's identity.** Neither may be a bare cuboid. Give each a shape seen nowhere else on the map, and other ones than on your last maps.
+- **[community]** **Lifts differ from map to map.** **[data]** Pool: 96 x 208 strips and 232 x 112 (Nuance99), 224 x 112 cut-cornered (Iztac), 192 x 80 planks (Overflow), 256 x 256 lattice frame with wood (Acrony), 384 x 320 (Grudge), 300 x 332 blocks 390 tall (Anfractuous). `add_lift(design="plate" | "grate" | "planks" | "octagon" | "piston")` takes the least used design by itself; choose the size yourself, not always a square.
+
 **Layout structure** (from the review of the first generated map, CTF-Coldrush)
 - **[community]** Never build the map as one big open area with objects placed inside it. **Carve a network of distinct spaces into solid rock.** Each room has its own walls and ceiling, and rooms join through wide openings. "Open" means wide rooms and wide connections, not one hall.
   - **[data]** Real maps have a ceiling close above most of the play space: at most 57% of the floor has more than 640uu of headroom. A single 1024uu hall scores about 80%. `map_metrics` checks this as "rooms, not one big hall".
@@ -208,7 +216,7 @@ Rules are tagged by where they come from:
     - `add_low_platform` for small height changes that never get in the way (Anvil);
     - ancient maps: `fixtures="torch"`, `add_broken_bricks` (2–4 per base), one `add_relief` such as `skull` or `fangs` on a central pillar or over the flag (Iztac);
     - tech maps: `fixtures="diamond"` or `"strip"`, glowing `add_relief` (Nuance99).
-  - Set the theme's texture roles first: `new_map(theme="tech" | "industrial" | "ancient")`, single roles with `set_map_info(theme_textures={...})`.
+  - Set the theme's texture roles first: `new_map(theme="tech" | "industrial" | "ancient" | "alien")`, single roles with `set_map_info(theme_textures={...})`.
 - **[community]** **Team-coloured bases.** The blue base has slightly blue light and some blue textures, the red base the same in red; players see at a glance whose base they are in. **[data]** 16 of 18 pool maps do this in light or textures; 9 of 10 generated maps didn't.
   - Before `mirror_map`: `tint_base(0)`, `dress_room([flag room, rooms next to it], team=0)`, and `add_team_emblem` at the base entrances. `mirror_map` swaps lights, ambience and textures to blue.
   - Keep it slight (`saturation` 120–170) and let mid stay neutral.
@@ -333,6 +341,8 @@ feel narrow in InstaGib.
 | Portal exit faces a wall or dead end | `orient_spawns()`; if it stays, move the exit. |
 | Rectangular rooms (lint) | `add_room(shape=...)`, bigger uneven `corners`. |
 | `SKELETON: built alike` (`compare_maps`), floors not above each other, heights too even | Another skeleton from `skeleton_plan`: raise or sink the flag, lift or drop the middle, lay lanes over each other. Not fixable with dressing. |
+| Open volume isn't shaped / a room feels empty | `add_mass` (2-4 pieces of one or two kinds), a deck, a raised floor with ramps, a lower ceiling over part of it. Not props. |
+| Pointless small rooms (lint) | Remove the box: join the neighbours, or one bent `add_tunnel`; else give it a plan, level or purpose. |
 | Maps look alike (`compare_maps`) | Another flag stand, accent, room shapes, prop kinds, exits and middle. |
 | Flag room on one level / looks generic | `add_flag_stage` (another shape and landmark than on the last map), a pit, or walkways round the room. |
 | Flag room with equal doors | Widen one exit to 600+, narrow a side door to 320, take one up or down a level, close one wall, send one through a side room. |

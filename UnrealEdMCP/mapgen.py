@@ -171,6 +171,40 @@ def shape_prism(base: list[tuple[float, float]], z0: float, z1: float) -> list[P
     return orient_outward(polys, (cx, cy, (z0 + z1) / 2))
 
 
+def lift_polys(p: dict, default: str) -> list[Poly]:
+    """Lift platforms that aren't a box (add_lift): 'octagon' plate with a rim, 'planks' = boards with gaps on two bearers."""
+    (sx, sy, sz), side, top = p["size"], p.get("texture") or default, p.get("top_texture") or default
+    x, y, z = sx / 2, sy / 2, sz / 2
+    if p["design"] == "octagon":
+        def ring(e):
+            c = min(sx, sy) * .29 - e * .414
+            return [(x - e, y - e - c), (x - e - c, y - e), (e + c - x, y - e), (e - x, y - e - c), (e - x, e + c - y), (e + c - x, e - y), (x - e - c, e - y), (x - e, e + c - y)]
+        polys = [q for q in shape_prism(ring(0), -z, z) if poly_normal(q.verts)[2] < 0.7]
+        O, I = ring(0), ring(p.get("frame") or 16)
+        for q in polys:
+            q.texture = side
+        for vs, t in [(I, top)] + [([O[k], O[(k + 1) % 8], I[(k + 1) % 8], I[k]], side) for k in range(8)]:
+            vs = [(a, b, z) for a, b in vs]
+            polys.append(Poly(vs if poly_normal(vs)[2] > 0 else vs[::-1], t))
+        return polys
+    out = []  # boards across the long side, separate closed boxes in one brush
+
+    def bar(x0, x1, y0, y1, z0, z1, tex):
+        for q in shape_box(x1 - x0, y1 - y0, z1 - z0):
+            out.append(Poly([(a + (x0 + x1) / 2, b + (y0 + y1) / 2, c + (z0 + z1) / 2) for a, b, c in q.verts], tex))
+    long_x = sx >= sy
+    L, W = (sx, sy) if long_x else (sy, sx)
+    n = max(3, round(L / 44))
+    w = (L - 4 * (n - 1)) / n
+    for i in range(n):
+        a = -L / 2 + i * (w + 4)
+        bar(*((a, a + w, -W / 2, W / 2) if long_x else (-W / 2, W / 2, a, a + w)), z - 8, z, top)
+    for s in (-1, 1):
+        c = s * (W / 2 - 24)
+        bar(*((-L / 2, L / 2, c - 8, c + 8) if long_x else (c - 8, c + 8, -L / 2, L / 2)), -z, z - 10, side)
+    return out
+
+
 def shape_cylinder(radius: float, height: float, sides: int, align_to_side: bool = True) -> list[Poly]:
     off = math.pi / sides if align_to_side else 0.0
     base = [(round(radius * math.cos(off + 2 * math.pi * i / sides)), round(radius * math.sin(off + 2 * math.pi * i / sides))) for i in range(sides)]
@@ -476,12 +510,12 @@ class MapDoc:
             elif e.kind == "mover":  # lift: a brush that moves between two key positions
                 name = nm("Mover")
                 sx, sy, sz = p["size"]
-                polys = shape_box(sx, sy, sz)
-                for poly in polys:
+                polys = shape_box(sx, sy, sz) if p.get("design") in (None, "", "plate", "grate", "piston") else lift_polys(p, self.default_texture)
+                for poly in polys if p.get("design") not in ("octagon", "planks") else []:
                     poly.texture = p.get("texture") or self.default_texture
                     if poly_normal(poly.verts)[2] > 0.7 and p.get("top_texture"):
                         poly.texture = p["top_texture"]
-                if p.get("frame"):  # a frame in the side texture round the deck (Iztac, Nuance99): the top split into five faces
+                if p.get("frame") and p.get("design") not in ("octagon", "planks"):  # a frame in the side texture round the deck (Iztac, Nuance99): the top split into five faces
                     f, x, y, z = p["frame"], sx / 2, sy / 2, sz / 2
                     top = next(q for q in polys if poly_normal(q.verts)[2] > 0.7)
                     side = next(q for q in polys if abs(poly_normal(q.verts)[2]) < 0.3).texture
@@ -492,6 +526,10 @@ class MapDoc:
                         q = copy.deepcopy(top)
                         q.verts, q.texture = vs if poly_normal(vs)[2] > 0 else vs[::-1], t
                         polys.append(q)
+                if p.get("design") == "grate":  # see-through mesh in a solid rim: still one closed solid, so nobody falls through
+                    for q in polys:
+                        if q.texture == p.get("top_texture") or poly_normal(q.verts)[2] < -0.7:
+                            q.texture, q.flags = p["top_texture"], q.flags | PF_MASKED | PF_TWOSIDED
                 body = self._brush_t3d(name, "MoverModel" + name[5:], None, 0, tuple(p["location"]), polys, p.get("group", ""))
                 snd = [f"     {k}Sound=Sound'{v}'" for k, v in (p.get("sounds") or {}).items()]
                 out += [f"Begin Actor Class=Mover Name={name}",

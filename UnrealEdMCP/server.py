@@ -38,6 +38,7 @@ import review as mreview  # noqa: E402
 import layout as mlayout  # noqa: E402
 import assets as massets  # noqa: E402
 import flair  # noqa: E402
+import mass  # noqa: E402
 import detail  # noqa: E402
 import render3d  # noqa: E402
 import mapgen  # noqa: E402
@@ -188,7 +189,7 @@ def new_map(name: str, title: str = "", author: str = "Claude", default_texture:
     """Start a new map project. name = file name without extension, e.g. 'CTF-Foundry' (iCTF) or 'DM-Foundry'.
     gametype: 'ctf' (default; needs add_flag for both teams) or 'dm'.
     default_texture is used for any surface without an explicit texture (e.g. 'Ancient.A_bs3').
-    theme: 'tech', 'industrial' or 'ancient' = the texture roles the detail tools (dress_room, add_pipe, add_ribs ...)
+    theme: 'tech', 'industrial', 'ancient' or 'alien' (organic hull or hive: ramps instead of stairs, round rooms, ribs) = the texture roles the detail tools (dress_room, add_pipe, add_ribs ...)
     use; empty = guessed from the textures.
     accent: where the bases carry their team colour: 'belt' | 'plinth' | 'pillars' | 'wainscot' | 'cornice' | 'bays' | 'banners' | 'lights'
     (lights and emblems only). Empty = one that the latest projects don't use: the same coloured stripe in every map looks generated."""
@@ -922,8 +923,8 @@ def add_ramp(min: list[float], max: list[float], rises_toward: str = "+x", csg: 
 def add_stairs(start: list[float], floor_z: float, direction: str = "+x", steps: int = 8, step_height: float = 16,
                step_depth: float = 32, width: float = 256, mode: str = "add", headroom: float = 256,
                texture: str = "", group: str = "", fake_ramp: bool = True, wall_texture: str = "",
-               ceiling_texture: str = "", style: str = "stairs") -> str:
-    """Straight staircase, or with style='ramp' a plain ramp of the same size (texture = its surface): use ramps for some of the climbs
+               ceiling_texture: str = "", style: str = "") -> str:
+    """Straight staircase (the default in ancient and industrial maps; tech and alien maps get a ramp, as on DM-Deck16][, unless style="stairs". A mix is fine), or with style='ramp' a plain ramp of the same size (texture = its surface): use ramps for some of the climbs
     on every map, not a stair each time (caves, industry, ruins; Duku, Nuance99). start = [x,y] centre of the bottom edge of the first step, going up toward
     direction ('+x','-x','+y','-y'). mode='add': solid steps placed inside an existing open space;
     mode='subtract': carve ONE stair tunnel through solid (flat ceiling `headroom` above the top step, over the
@@ -960,6 +961,7 @@ def add_stairs(start: list[float], floor_z: float, direction: str = "+x", steps:
     # carve mode: a 16uu floor-level landing before the first riser, so the riser never lies on the wall plane of
     # the room the stairwell opens from (flights usually start at a doorway)
     lead = 16 if mode != "add" else 0
+    style = style or ("ramp" if detail.map_style(d) in ("tech", "alien") else "stairs")  # DM-Deck16][: no stairs at all, ramps of 21-27 deg
     if style not in ("stairs", "ramp"):
         raise ValueError("style is 'stairs' or 'ramp'")
     if style == "ramp":
@@ -2218,7 +2220,7 @@ def _split_asset_textures(d, r: dict) -> dict:
     (CTF-Slumgate: all 18 seams were inside DOM-Condemned's lamp, dumpster and grates), so the generated-geometry
     target of 0 seams / 0 steps excludes them. Needs uncapped lists (max_items large)."""
     order = [e.id for e in d.ordered_brushes()]
-    assets = {e.id for e in d.elements if "polytex" in e.params or str(e.params.get("group", "")).startswith(("Asset_", "Prop_", "Wall_"))}
+    assets = {e.id for e in d.elements if "polytex" in e.params or e.params.get("group") == "Mass" and e.params.get("design") in ("claws", "ribcage", "cradle") or str(e.params.get("group", "")).startswith(("Asset_", "Prop_", "Wall_"))}
     for key in ("seam_list", "corner_step_list", "corner_pan_list", "distorted_list", "wall_base_list"):
         for it in r.get(key, []):  # T3D brush names -> project element ids
             names = it.get("brushes") or [it.get("brush")]
@@ -2376,7 +2378,30 @@ def _spot_taken(d: MapDoc, lo, hi, lanes) -> str:
 
 
 LIFT_RAISED = 8  # the plate shows above the floor (pool lifts: 4-40 above it, or in a shaft)
-LIFT_TOPS = {"tech": ("ShaneChurch.Woodf2", "UTtech1.Base.metals5"), "ancient": ("ShaneChurch.Woodf2", "Ancient.Walls.Tilesa")}  # Acrony's deck
+LIFT_TOPS = {"tech": ("ShaneChurch.Woodf2", "UTtech1.Base.metals5"), "ancient": ("ShaneChurch.Woodf2", "Ancient.Walls.Tilesa"),
+             "alien": ("Queen.Floor.Q_pth", "Queen.Ceiling.Qcl")}  # Acrony's deck
+LIFT_DESIGNS = ("plate", "grate", "planks", "octagon", "piston")
+LIFT_WOOD = ("Mine.Floor.Woodmai2", "ShaneChurch.Woodf2")
+
+
+def _fresh_lift(theme: str) -> str:
+    """The lift design that this project and the latest ones used least, among those that fit the style."""
+    fit = {"ancient": ("planks", "octagon", "piston", "plate"), "alien": ("octagon", "piston", "grate"), "tech": ("grate", "piston", "octagon", "plate")}.get(
+        theme, ("grate", "planks", "plate", "piston", "octagon"))
+    n = dict.fromkeys(fit, 0)
+    for e in doc().elements:
+        if e.kind == "mover" and e.params.get("design") in n:
+            return e.params["design"]  # one family per map; ask for another by name
+    for k, f in enumerate(sorted(PROJECTS.glob("*.json"), key=lambda f: -f.stat().st_mtime)[:10]):
+        if f.stem == STATE["name"]:
+            continue
+        try:
+            used = {e["params"].get("design") or "plate" for e in json.loads(f.read_text(encoding="utf-8"))["elements"] if e["kind"] == "mover"}
+        except (ValueError, OSError, KeyError, TypeError):
+            continue
+        for u in used & set(n):
+            n[u] += 10 - k
+    return min(fit, key=lambda q: n[q])
 
 
 def _same_way_up(d: MapDoc, kind: str, at, top_z: float, skip: int = -1) -> str:
@@ -2424,6 +2449,10 @@ def _layout_lint(d: MapDoc) -> list[str]:
     for i, at in detail.closed_routes(d)[:6]:
         out.append(f"Closed route: wall #{i} at {at} blocks a gap players could run through (open above, floor on both sides). "
                    "Remove it unless it breaks a long sightline, then use a pillar")
+    cn = stands.connector_rooms(d)
+    if len(cn) >= 6:
+        out.append(f"Pointless small rooms: {len(cn)} bare boxes only join two others ({', '.join(f'#{i} {w}x{h}' for i, w, h in cn[:8])}). Join the "
+                   "neighbours directly, bend one add_tunnel through, or give the room its own plan, level or purpose")
     pr = stands.plain_rooms(d)
     if pr["rooms"] >= 5 and pr["share"] > PLAIN_ROOMS:
         out.append(f"Rectangular rooms: {len(pr['plain'])} of {pr['rooms']} big rooms are plain rectangles (#{', #'.join(map(str, pr['plain'][:8]))}). "
@@ -3079,6 +3108,8 @@ def add_flag_stand(room: int, design: str, facing: str, height: float = 112, sid
       'pier'    (Talya) flag where raised walks cross, lower ground in the corners, a screen wall in front
       'ruin'    (Rune) flag on the hall floor between broken walls, raised terrace along one side
       'pillars' (Acrony) platform between two heavy leaning pillars, ramps off three sides
+      'cradle'  eight-sided dish, sloping up from every side, curved claws leaning in over the flag (alien, caves, crypts)
+      'prow'    pointed platform like a ship's bow, narrowing towards the attackers, a ramp along each flank
     room = id of the carve (832+ each way, 384+ high), facing = where the flag looks ('east' | 'north' | 'west' | 'south'), away from the back
     wall; height 64-160 = the raised floor above the room's; side = -1 swaps left and right. Doors belong on the levels the result names.
     Call it right after the room and BEFORE its doors, then keep doors off the ramps. Places the flag of `team` (or moves it there)."""
@@ -3105,10 +3136,41 @@ def add_flag_stand(room: int, design: str, facing: str, height: float = 112, sid
 
 
 @mcp.tool()
+def add_mass(kind: str, at: list[float], floor_z: float, top_z: float, yaw: float = 0, length: float = 512, width: float = 256,
+             thickness: float = 64, count: int = 0, texture: str = "", trim_texture: str = "", theme: str = "") -> str:
+    """Big structural shape that breaks up an open room or hall: use it where a room feels empty, INSTEAD of more props and of plain boxes
+    (CTF-Longhaul-v2, CTF-Broodship-v2). One or two kinds per map, others than on the last one; a big hall wants 2-4 pieces.
+      'ribcage'  curved ribs from both long walls to under the ceiling: length = along the room, width = wall to wall, count = pairs
+      'claws'    ring of curved claws over a spot (flag, lift, hole): length = ring diameter, count 3-8
+      'flare'    eight-sided column, wide at both ends: length = diameter
+      'blade'    wall with sloping ends, hides a view: length, thickness
+      'arch'     wall with a passage through it: length, width = passage (224+), thickness
+      'bulkhead' mass hanging down from top_z (the ceiling) to floor_z (its underside, 160+ above the ground): length, thickness = how deep
+      'tower'    see-through truss tower: length x width, e.g. under a deck or up to a crane
+      'pylon'    block with four leaning sides: length x thickness
+    at = [x, y] middle; floor_z / top_z = where it starts and ends (the ceiling for ribs, columns, towers and arches); yaw turns `length` away from +x.
+    Build it after rooms, doors and decks. Keep 256+ clear beside it and 320+ in front of doors."""
+    d = doc()
+    T = detail.theme_of(d, theme)
+    if not (64 <= length <= 4096 and 64 <= width <= 4096 and 16 <= thickness <= 768):
+        raise ValueError("length and width 64-4096, thickness 16-768")
+    if kind == "bulkhead":
+        sp = detail.Space(d)
+        z = np.arange(floor_z - 8, floor_z - 168, -16)
+        if (sp.state(np.array([[at[0], at[1], v] for v in z], float)) != 1).any():
+            raise ValueError("a bulkhead needs 160 of head room under it")
+    tex = texture or T["pilaster"]
+    items = mass.build(kind, at, floor_z, top_z, yaw, length, width, thickness, int(count), tex, trim_texture or T["trim"])
+    for it in items:
+        it[1]["design"] = kind
+    return _brief(_put(items))
+
+
+@mcp.tool()
 def add_tunnel(points: list[list[float]], width: float = 320, height: float = 256, profile: str = "cut", texture: str = "",
                floor_texture: str = "", ceiling_texture: str = "", group: str = "") -> str:
     """Passage with a shaped cross-section instead of a box, through [x, y, floor z] points, mitred where it bends (Nuance99's tunnels):
-    profile 'cut' (cut upper corners), 'vault' (round arch) or 'lean' (walls leaning in: mine, crypt). A piece between two points of
+    profile 'cut' (cut upper corners), 'vault' (round arch), 'hex' (walls bulging out at half height: alien hulls, tech) or 'lean' (walls leaning in: mine, crypt). A piece between two points of
     different height becomes a ramp (30 deg at most); the pieces beside a bend are level. End points lie on the walls of the rooms it
     joins, square to them. Use it for some of the side routes, corridors for others."""
     d = doc()
@@ -3327,10 +3389,17 @@ LIFT_SOUNDS = {"tech": {"Opening": "DoorsMod.General.mlift7start", "Opened": "Do
 @mcp.tool()
 def add_lift(min_xy: list[float], max_xy: list[float], floor_z: float, top_z: float, move_time: float = 0,
              stay_time: float = 1.0, texture: str = "", top_texture: str = "", sounds: bool = True, theme: str = "",
-             jump_to: float = 0) -> str:
-    """Lift (Mover) that rises when a player steps on it, like Acrony's and Nuance99's, top at top_z when up, then it returns.
-    Players must SEE it, so it is built like Acrony's, Iztac's and Nuance99's: a platform 32 thick with a metal or stone frame
-    round a wooden deck, standing 8 above the floor in a recess, with a light over it. Tuck it into a corner, bay or shaft with
+             jump_to: float = 0, design: str = "") -> str:
+    """Lift (Mover) that rises when a player steps on it, top at top_z when up, then it returns.
+    design (empty = the one your latest projects used least; every map with the same lift looks generated):
+      'plate'   framed deck 32 thick (Acrony, Nuance99)
+      'grate'   thin see-through mesh in a metal rim (DM-Deck16][: 288 x 288 x 16; synthetic styles)
+      'planks'  wooden boards on two bearers (Overflow; mines, castles, docks)
+      'octagon' cut-cornered plate with a rim (Iztac)
+      'piston'  thick block that rises out of the floor as a pillar (Anfractuous, Rankin, Talya)
+    Vary the size too: the played maps have 96 x 208 strips (Nuance99), 224 x 112 (Iztac), 192 x 80 planks (Overflow), 256 x 256 (Acrony),
+    300 x 332 (Anfractuous) and 384 x 320 (Grudge). Long and narrow fits along a ledge, big fits a shaft. texture = rim / sides, top_texture = deck.
+    Players must SEE it: it stands 8 above the floor in a recess, with a light over it. Tuck it into a corner, bay or shaft with
     8-24 clearance to the walls on two or three sides and against the ledge it serves, never in the middle of a running lane. ONE lift per ledge: refused if
     another lift in the same room within 900 already leads to that level. Lifts may stand close if they do different jobs
     (Nuance99): give a lift-jump lift jump_to = the height of the ledge players reach by jumping off it on the way up; it
@@ -3343,7 +3412,16 @@ def add_lift(min_xy: list[float], max_xy: list[float], floor_z: float, top_z: fl
     c, s = [c[0], c[1], floor_z + LIFT_RAISED - 16], [s[0], s[1], 32]
     travel = top_z - floor_z - LIFT_RAISED
     under = detail.floor_texture(d, c[0], c[1], floor_z)
-    top_texture = top_texture or next(t for t in LIFT_TOPS["ancient" if T["name"] == "ancient" else "tech"] if t != under)
+    design = design or _fresh_lift(T["name"])
+    if design not in LIFT_DESIGNS:
+        raise ValueError(f"design must be one of {LIFT_DESIGNS}")
+    if design == "grate":
+        detail.fits(T, "grate")
+    if design in ("grate", "planks", "octagon", "piston"):  # platform thickness; its top stays where it is
+        thick = {"grate": 16, "planks": 24, "octagon": 24, "piston": max(32, travel + 24)}[design]
+        c, s = [c[0], c[1], floor_z + LIFT_RAISED - thick / 2], [s[0], s[1], thick]
+    top_texture = top_texture or (T["grate"] if design == "grate" else "" if design != "planks" else next(t for t in LIFT_WOOD if t != under)) or next(
+        t for t in LIFT_TOPS.get(T["name"], LIFT_TOPS["tech"]) if t != under)
     if top_texture == under:
         raise ValueError(f"top_texture is the floor's own texture ({under}): players won't see the lift")
     if jump_to and not top_z + 64 <= jump_to <= top_z + 480:
@@ -3367,10 +3445,10 @@ def add_lift(min_xy: list[float], max_xy: list[float], floor_z: float, top_z: fl
     kind = "ancient" if T["name"] == "ancient" else "tech"
     items = [detail.box([c[0] - s[0] / 2, c[1] - s[1] / 2, floor_z - 32], [c[0] + s[0] / 2, c[1] + s[1] / 2, floor_z],
                         "subtract", T["trim"], "DetailLift", tex_scale=0.25),
-             ("mover", dict(location=c, size=s, travel=travel, move_time=mt, stay_time=stay_time, texture=texture or T["trim"],
+             ("mover", dict(location=c, size=s, design=design, travel=travel, move_time=mt, stay_time=stay_time, texture=texture or T["trim"],
                             top_texture=top_texture, frame=16, floor=floor_z, jump_to=jump_to, sounds=LIFT_SOUNDS[kind] if sounds else {}, group="Lift"))]
     items.append(("light", dict(location=[c[0], c[1], floor_z + 88], brightness=170, radius=8, hue=30, saturation=130)))
-    return _brief(_put(items), f"rises {travel:.0f}uu in {mt:.2f}s")
+    return _brief(_put(items), f"{design} lift, rises {travel:.0f}uu in {mt:.2f}s")
 
 
 @mcp.tool()

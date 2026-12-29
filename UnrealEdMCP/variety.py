@@ -19,13 +19,14 @@ def fingerprint(d: MapDoc) -> dict:
     tun = [p for p in B if group(p) == "StairsTunnel"]
     ramps = [p for p in B if (p.get("shape") == "wedge" or group(p) == "Ramps") and not int(p.get("poly_flags") or 0) & 1]
     tex = Counter(t for p in B if p.get("csg") == "subtract" for t in {p.get("texture"), *(p.get("face_textures") or {}).values()} if t)
-    design = {p["design"] for p in B if p.get("design")} or ({"stepped stage"} if any(group(p) == "FlagStage" for p in B) else {"none"})
+    design = {p["design"] for p in B if p.get("design") and group(p) != "Mass"} or ({"stepped stage"} if any(group(p) == "FlagStage" for p in B) else {"none"})
     plans = Counter(str(p["room"]).rstrip("0123456789") for p in B if p.get("room"))
     props = Counter(group(p) for p in B if group(p).startswith(("Prop_", "Wall_")) or group(p) in ("Stacks", "DetailBrickHole", "DetailBrickLoose"))
     ways = {"stairs": len(tun), "ramps": len(ramps), "lifts": sum(e.kind == "mover" for e in d.elements), "kickers": sum(e.kind == "kicker" for e in d.elements),
             "portals": sum(e.kind == "teleporter" and bool(e.params.get("url")) for e in d.elements),
             "planks": sum(group(p) == "Planks" for p in B), "force fields": sum(group(p) == "ForceField" for p in B)}
-    return {"flag stand": sorted(design), "team colour": d.accent or "belt", "theme": d.theme,
+    return {"flag stand": sorted(design), "lifts": sorted({f"{e.params.get('design') or 'plate'} {min(e.params['size'][:2]):.0f}x{max(e.params['size'][:2]):.0f}" for e in d.elements if e.kind == "mover"}),
+            "big shapes": sorted({p["design"] for p in B if group(p) == "Mass" and p.get("design")}), "team colour": d.accent or "belt", "theme": d.theme,
             "floor levels": [z for z, n in floors.most_common(5)], "ways up": {k: v for k, v in ways.items() if v},
             "stair widths": sorted({round(min(p["size"][:2])) for p in tun}), "room plans": dict(plans), "plain rectangles": stands.plain_rooms(d)["share"],
             "wall details": sorted({group(p)[6:] for p in B if group(p).startswith("Detail")}), "props": sorted(k.replace("Prop_", "") for k in props),

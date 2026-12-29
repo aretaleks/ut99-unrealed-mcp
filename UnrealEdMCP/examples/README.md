@@ -35,6 +35,9 @@ They are **the maps as reviewed, problems included**. They're not examples of go
 | CTF-Cataract | Same base recipe, stripe of team colour and rectangular rooms as its sister maps (`compare_maps`, rectangular-room lint). A column stands in the lane of a wide gate. |
 | CTF-Sluice | A 3,912 long view from the flag stand (flag-view check); drums and a tank in the crossing of two passages (prop lint). |
 | CTF-Bergfried | The portal's exit faces a wall, on a side without a way out (portal-exit check). |
+| CTF-Broodship-v2 | Generic: boxed stairs in an alien ship, small box rooms that only join two others (small-room lint), a bland middle of bare cuboids, a bland flag stand. |
+| CTF-Longhaul-v2 | Feels a bit empty: needs geometry, not props (open-volume check). *Liked:* already more distinct than its sister maps. |
+| CTF-Mastaba-v2 | Flag stand a bit better, but more of the same again (no check: look and room shapes). |
 
 Two more generated maps, **CTF-Effluent** and **CTF-Skidrow**, are not in this set: they have no review of their own yet. With the maps above they were the "before" group when the look checks were calibrated (`research/look_pool.json`, GUIDE §9).
 

@@ -27,6 +27,7 @@ Guidance for Claude Code sessions in this repository: an MCP server (`unrealed`)
   | `propkit.py` | More floor and wall props |
   | `variety.py` | Compares maps with each other |
   | `skeleton.py` | How a map is put together: height profile, lanes, stacked floors; plans to choose from |
+  | `mass.py` | Big structural shapes against empty volume: ribs, claws, columns, arches, truss towers |
   | `render3d.py` | Textured pictures of a built `.unr`, look measurements |
   | `t3dimport.py` | T3D importer |
   | `ucc.py` | Headless UCC |
@@ -66,6 +67,7 @@ The user (an experienced iCTF player) plays generated maps and reports what's wr
 - **UE1 facts learned the hard way** (details in GUIDE §11):
   - per-step stair carves and risers coplanar with a carve lose polygons;
   - no closed non-solid brushes near semisolids: the BSP rebuild turns open space into invisible solid;
+  - two solids stacked face to face can leave holes along the shared edge: make them one convex solid (`cradle` stand);
   - polygons hold at most 16 vertices;
   - `MAP IMPORTADD` doesn't zone actors;
   - load the original map before `MAP IMPORT` to keep its embedded objects;

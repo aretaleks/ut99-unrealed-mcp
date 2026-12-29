@@ -322,6 +322,21 @@ def lighting(doc, vox, reach, rng, n=700) -> dict:
             "dark_floor_pct": round(100 * float(np.mean(vals < 0.15)), 1), "lights_per_Muu2": round(len(L) / area, 2)}
 
 
+def open_and_tall(vox, reach, n: int = 500) -> dict:
+    """Share of the floor with nothing within 256 uu at eye height in 16 directions and 384+ of air above it: volume nobody shaped
+    (CTF-Longhaul-v2 "feels a bit empty")."""
+    r, rng = vox.r, np.random.default_rng(2)
+    C, hits = list(reach), []
+    pick = rng.choice(len(C), min(n, len(C)), replace=False)
+    for i in pick:
+        q = vox.lo + (np.array(C[int(i)]) + 0.5) * r + [0, 0, 48]
+        if ray_len(vox, q, (0.0, 0.0, 1.0)) < 384:
+            continue
+        if min(ray_len(vox, q, (math.cos(a), math.sin(a), 0.0)) for a in np.linspace(0, 2 * math.pi, 16, endpoint=False)) >= 256:
+            hits.append([round(float(v)) for v in q])
+    return {"open_tall_pct": round(100 * len(hits) / len(pick), 1), "open_tall_spots": hits[::max(1, len(hits) // 6)][:6]}
+
+
 def ramp_slopes(doc) -> dict:
     """Sloped walkable brush faces (10-60 deg): area share by steepness, and widths of steep (>30 deg) ramps."""
     from mapgen import poly_normal, add as vadd
@@ -1246,6 +1261,7 @@ def compute(doc: MapDoc, res: float = 32, seed: int = 0) -> dict:
     out["isovist_median_Muu2"] = round(float(np.median(iso)), 2)
     out["isovist_p90_Muu2"] = round(float(np.percentile(iso, 90)), 2)
     out.update(free_structures(vox, reach, flags))
+    out.update(open_and_tall(vox, reach))
     # headroom above walkable floor (up to 2048uu): a single big hall leaves the full hall height everywhere
     hr = []
     for c in cl_sample(reach, rng, 1500):
