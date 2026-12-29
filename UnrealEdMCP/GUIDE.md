@@ -508,6 +508,7 @@ Texture alignment doesn't separate liked from disliked maps (liked Acrony, Klond
 | `pool_joined.json` | Metrics joined with preference and season stats. |
 | `fragmath_matches_sample.json` / `fragmath_season15.txt` | The source stats. |
 | `fragmath_season17.json` | Matches, grabs and caps per map, 180 pick-up matches read on 2026-12-28. All 17 maps played are in the measured pool. Most played: Iztac 21, Duku 19, Klondike 18, Anfractuous, Acrony and Command 17, Rune and Nuance99 16. Prefer these eight as references. |
+| `fragmath_maps.py` / `fragmath_maps.json` | **The maps the community really plays**: every FragMath CTF map with 5v5 matches (28), matches over all 17 seasons and the last three, the eight most played first. Five maps without a 5v5 match (the small 1v1 maps) are left out. Run the script to refresh it. |
 | `groundtruth.py` | The import-versus-engine validation script. |
 | `regression.py` + `../examples/` | Regression set: the reviewed generated maps (project JSON) and `expected.json` (what the checks and the build lint must say about each). Run after any change to checks or generator. |
 | `tenement_checks.json` / `tenement_checks.py` | Calibration of the Tenement-review checks on the pool: sightlines, corridor runs, ledge detours, thin walls, one-end platforms, knife edges. |

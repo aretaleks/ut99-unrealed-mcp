@@ -9,6 +9,8 @@ The maps are for **InstaGib CTF**: 5v5, 15-minute maps, NewCTF + IG+, overtime w
 (PassionateGaming iCTF cup rules; the FragMath pug rotation). InstaGib is hitscan one-shot. Spawns, sightlines and
 flag-room access matter more than anything else.
 
+**Reference maps:** `UnrealEdMCP/research/fragmath_maps.json` lists the CTF maps the community plays 5v5 (FragMath). Take references from its `most_played` eight first.
+
 Rules are tagged by where they come from:
 - **[community]**: stated by an experienced iCTF player. These take priority.
 - **[data]**: measured on the 18-map pool and correlated with player preference (FragMath, Season 15).

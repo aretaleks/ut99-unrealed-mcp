@@ -1,0 +1,142 @@
+{
+ "source": "https://fragmath.ut.banko.gg",
+ "read": "2026-12-29",
+ "seasons": 17,
+ "most_played": [
+  "CTF-Klondike",
+  "CTF-Duku",
+  "CTF-Command",
+  "CTF-Iztac",
+  "CTF-Anfractuous",
+  "CTF-Nuance99",
+  "CTF-Rune",
+  "CTF-Acrony"
+ ],
+ "maps": {
+  "CTF-Klondike": {
+   "ictf_matches": 1941,
+   "ictf_matches_last_3_seasons": 210
+  },
+  "CTF-Duku": {
+   "ictf_matches": 1931,
+   "ictf_matches_last_3_seasons": 210
+  },
+  "CTF-Command": {
+   "ictf_matches": 1957,
+   "ictf_matches_last_3_seasons": 204
+  },
+  "CTF-Iztac": {
+   "ictf_matches": 1717,
+   "ictf_matches_last_3_seasons": 203
+  },
+  "CTF-Anfractuous": {
+   "ictf_matches": 1578,
+   "ictf_matches_last_3_seasons": 203
+  },
+  "CTF-Nuance99": {
+   "ictf_matches": 1594,
+   "ictf_matches_last_3_seasons": 184
+  },
+  "CTF-Rune": {
+   "ictf_matches": 1835,
+   "ictf_matches_last_3_seasons": 157
+  },
+  "CTF-Acrony": {
+   "ictf_matches": 1540,
+   "ictf_matches_last_3_seasons": 150
+  },
+  "CTF-Overflow": {
+   "ictf_matches": 1123,
+   "ictf_matches_last_3_seasons": 110
+  },
+  "CTF-Sprinta": {
+   "ictf_matches": 638,
+   "ictf_matches_last_3_seasons": 56
+  },
+  "CTF-Grudge": {
+   "ictf_matches": 514,
+   "ictf_matches_last_3_seasons": 54
+  },
+  "CTF-Entropic": {
+   "ictf_matches": 136,
+   "ictf_matches_last_3_seasons": 35
+  },
+  "CTF-PryXon": {
+   "ictf_matches": 216,
+   "ictf_matches_last_3_seasons": 32
+  },
+  "CTF-Talya": {
+   "ictf_matches": 30,
+   "ictf_matches_last_3_seasons": 30
+  },
+  "CTF-BrokenLimits": {
+   "ictf_matches": 396,
+   "ictf_matches_last_3_seasons": 14
+  },
+  "CTF-Rankin": {
+   "ictf_matches": 155,
+   "ictf_matches_last_3_seasons": 14
+  },
+  "CTF-Achromatic": {
+   "ictf_matches": 24,
+   "ictf_matches_last_3_seasons": 5
+  },
+  "CTF-Mesmerize": {
+   "ictf_matches": 1278,
+   "ictf_matches_last_3_seasons": 2
+  },
+  "CTF-Switchback": {
+   "ictf_matches": 78,
+   "ictf_matches_last_3_seasons": 0
+  },
+  "CTF-Drunklet": {
+   "ictf_matches": 35,
+   "ictf_matches_last_3_seasons": 0
+  },
+  "CTF-Turbo": {
+   "ictf_matches": 3,
+   "ictf_matches_last_3_seasons": 0
+  },
+  "CTF-Elsinore": {
+   "ictf_matches": 1,
+   "ictf_matches_last_3_seasons": 0
+  },
+  "CTF-Azcanize": {
+   "ictf_matches": 0,
+   "ictf_matches_last_3_seasons": 0,
+   "note": "5v5 in Sniper Arena CTF only"
+  },
+  "CTF-Bleak": {
+   "ictf_matches": 0,
+   "ictf_matches_last_3_seasons": 0,
+   "note": "5v5 in Sniper Arena CTF only"
+  },
+  "CTF-EternalCave": {
+   "ictf_matches": 0,
+   "ictf_matches_last_3_seasons": 0,
+   "note": "5v5 in Sniper Arena CTF only"
+  },
+  "CTF-FirenzeJr": {
+   "ictf_matches": 0,
+   "ictf_matches_last_3_seasons": 0,
+   "note": "5v5 in Sniper Arena CTF only"
+  },
+  "CTF-Naos": {
+   "ictf_matches": 0,
+   "ictf_matches_last_3_seasons": 0,
+   "note": "5v5 in Sniper Arena CTF only"
+  },
+  "CTF-Nix": {
+   "ictf_matches": 0,
+   "ictf_matches_last_3_seasons": 0,
+   "note": "5v5 in Sniper Arena CTF only"
+  }
+ },
+ "left_out_no_5v5_matches": [
+  "CTF-Denise",
+  "CTF-Yard-XE",
+  "CTF-andACTION((Revamp))",
+  "CTF-andACTION-VIII",
+  "CTF-w00t-NE-Fix"
+ ]
+}

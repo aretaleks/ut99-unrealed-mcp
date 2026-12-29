@@ -34,6 +34,7 @@ Guidance for Claude Code sessions in this repository: an MCP server (`unrealed`)
   | `ucc.py` | Headless UCC |
 - Skills: `ictf-map-design` holds the design rules; `new-map`, `review-map`, `fix-map`, `edit-map` and `remake-map` are the commands.
 - Reviewed example maps (committed, the regression set): `UnrealEdMCP/examples/`.
+- **Played maps**: `UnrealEdMCP/research/fragmath_maps.json` lists every FragMath CTF map played 5v5, most played first. Use it whenever a task needs reference maps, and prefer the `most_played` eight. Maps without 5v5 matches are left out on purpose. Refresh with `python research/fragmath_maps.py`.
 - Projects (not committed): `UnrealEdMCP/projects/<name>.json`, and `<name>.patch.json` for patch projects. Built maps go to `Maps/<name>.unr`.
 
 ## How the project improves: map reviews
