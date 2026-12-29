@@ -2837,7 +2837,11 @@ def dress_room(ids: list[int], theme: str = "", walls: list[str] | None = None, 
                         if abs(w.n[k]) > 0.999}
             except ValueError as ex:
                 notes.append(f"ceiling left alone: {ex}")
-        els += _put(detail.wall_trim(d, room, T, [p for p in parts if p != "cant"], _tex_size, wainscot_height, spacing, cols))
+        trim = _put(detail.wall_trim(d, room, T, [p for p in parts if p != "cant"], _tex_size, wainscot_height, spacing, cols))
+        els += trim
+        none = [p for p, g in (("buttresses", "DetailButtress"), ("panels", "DetailPlate")) if walls and p in walls and not any(e.params.get("group") == g for e in trim)]
+        if none:  # CTF-Crucible: asked for in three rooms, none stood there and nothing said so
+            notes.append(f"room #{room.id}: no wall free enough for {' or '.join(none)} (doors, bays or join_ceiling pieces are in the way)")
         if tm is not None:  # emblems on the widest free walls, not all in a row
             sp, size = detail.Space(d), 128 if room.height >= 400 else 96
             z = room.z0 + (wainscot_height + 48 if {"belt", "wainscot"} & set(parts) else 104) + size / 2
