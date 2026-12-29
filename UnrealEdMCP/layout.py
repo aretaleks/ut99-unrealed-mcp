@@ -52,6 +52,9 @@ def extract(doc: MapDoc, res: float = 32) -> dict:
             L = vox.label_at(e.params["location"])
             if L >= 0:
                 zones.setdefault(L, []).append(e)
+    for L, es in zones.items():  # the sky room isn't played in: it would cover the whole plan
+        if any(e.params.get("type") == "sky" for e in es):
+            stand = stand & (lab != L)
     xs, ys, zs = np.nonzero(stand)
     L_st = lab[xs, ys, zs]
     regions = {}
