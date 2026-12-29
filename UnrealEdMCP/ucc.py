@@ -111,7 +111,8 @@ def build(t3d_path: Path, out_unr: Path, packages: set[str], light: bool = True,
         cmds.append("PATHS BUILD")  # 469: also auto-places PathNodes
     if light:
         cmds.append("LIGHT APPLY")
-    cmds += ["CAMERA CLOSE ALL", "OBJ GARBAGE", f'MAP SAVE FILE="{out_unr}"']
+    # Clear that pointer: Foxkeep and Aerie crashed on every retry (5-6 of 6 saves); with it 18 of 18 saved. Deleting the Camera did not help.
+    cmds += ["SET CAMERA PLAYER NONE", "CAMERA CLOSE ALL", "OBJ GARBAGE", "SET CAMERA PLAYER NONE", f'MAP SAVE FILE="{out_unr}"']
     script = WORK / "build_cmds.txt"
     script.write_text("\r\n".join(cmds) + "\r\n", encoding="ascii")
     tmp_save = out_unr.with_name("Save.tmp")
