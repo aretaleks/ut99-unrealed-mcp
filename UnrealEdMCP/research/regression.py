@@ -11,6 +11,7 @@ rules.py, server.py lint or the generator, before opening a pull request:
 Exit code 1 if any recorded expectation changed.
 """
 import json
+import os
 import sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
@@ -31,7 +32,7 @@ EXPECTED = EX / "expected.json"
 CHECKS = ["no spawns in the flag room", "no spawns with line of sight to own flag", "spawns don't face a wall",
           "spawns look along an attacking path", "no line of sight to enemy spawns", "no spawn clusters",
           "no plain placeholder blocks", "no big empty rooms", "flags stand on the floor", "no knife edges between carves",
-          "raised walkways climbable from both ends", "prefer shorter sightlines", "no shooting from base to base",
+          "raised walkways climbable from both ends", "flag rooms have more than one level", "no long view from the flag stand", "portal exits look along a way out", "flag-room exits leave on different heights", "flag-room exits differ in width", "prefer shorter sightlines", "no shooting from base to base",
           "rooms, not one big hall", "no hiding pockets near the flags",
           "ramps: gentle on main routes, landings before walls", "enough light", "flag room has many entrances"]
 
@@ -42,7 +43,7 @@ LINT = {"coplanar faces (missing polygons)": "Coplanar faces", "knife edges": "K
         "slow kicker": "Slow kicker", "kicker misses": "misses its target", "pad fails runners or dodgers": "fails: ", "cover at a kicker": "crowds kicker",
         "carved-away solid": "is carved away",
         "doubled lift": "Doubled lift", "doubled kicker": "Doubled kicker", "invisible lift": "Invisible lift", "cramped opening": "Cramped: opening",
-        "closed route": "Closed route"}
+        "closed route": "Closed route", "portals side by side": "Portals side by side", "portal far or flat": "Portal #", "portal in the open": "Portal in the open", "rectangular rooms": "Rectangular rooms"}
 
 
 def one(f: Path) -> tuple[str, dict]:
@@ -64,7 +65,7 @@ def one(f: Path) -> tuple[str, dict]:
 
 def run() -> dict:
     out = {}
-    with ProcessPoolExecutor(6) as ex:  # maps are independent; 6 keeps the machine usable
+    with ProcessPoolExecutor(max(2, min(10, (os.cpu_count() or 8) - 6))) as ex:  # maps are independent; the spare cores keep the machine usable
         for name, res in ex.map(one, sorted(EX.glob("CTF-*.json"), key=lambda f: -f.stat().st_size)):
             out[name] = res
             print(name, {c: s for c, s in res.items() if s != "PASS"}, flush=True)

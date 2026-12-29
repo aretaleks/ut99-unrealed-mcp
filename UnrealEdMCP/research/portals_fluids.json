@@ -1,0 +1,264 @@
+{
+ "CTF-Achromatic-RE4": {
+  "portals": [],
+  "sounds": {}
+ },
+ "CTF-Acrony-RE2": {
+  "portals": [],
+  "sounds": {
+   "AmbOutside.Looping.swmp4": {
+    "count": 2,
+    "radius": 64,
+    "volume": 190
+   }
+  }
+ },
+ "CTF-Anfractuous-PG1": {
+  "portals": [],
+  "sounds": {
+   "CTF-Anfractuous-PG1.Imp.bubblelava13L": {
+    "count": 6,
+    "radius": 32,
+    "volume": 64
+   }
+  }
+ },
+ "CTF-BrokenLimits-PG1-SA": {
+  "portals": [
+   {
+    "at": [
+     550,
+     1343,
+     248
+    ],
+    "across": 670,
+    "up": 88,
+    "one_way": true,
+    "next_entry": 1823
+   },
+   {
+    "at": [
+     -550,
+     -1087,
+     248
+    ],
+    "across": 669,
+    "up": 88,
+    "one_way": true,
+    "next_entry": 1827
+   },
+   {
+    "at": [
+     1156,
+     -1560,
+     -204
+    ],
+    "across": 313,
+    "up": 444,
+    "one_way": true,
+    "next_entry": 1827
+   },
+   {
+    "at": [
+     -1152,
+     1816,
+     -204
+    ],
+    "across": 313,
+    "up": 444,
+    "one_way": true,
+    "next_entry": 1823
+   }
+  ],
+  "sounds": {}
+ },
+ "CTF-Command-S6-5": {
+  "portals": [],
+  "sounds": {
+   "AmbAncient.Looping.aslime2": {
+    "count": 56,
+    "radius": 64,
+    "volume": 250
+   }
+  }
+ },
+ "CTF-Duku-PG1": {
+  "portals": [],
+  "sounds": {}
+ },
+ "CTF-Entropic-RE5": {
+  "portals": [],
+  "sounds": {}
+ },
+ "CTF-Grudge-RE1": {
+  "portals": [],
+  "sounds": {
+   "AmbOutside.Looping.Stream3": {
+    "count": 6,
+    "radius": 64,
+    "volume": 128
+   },
+   "Ambancient.Looping.drip02": {
+    "count": 1,
+    "radius": 32,
+    "volume": 190
+   },
+   "Ambancient.Looping.drip01": {
+    "count": 1,
+    "radius": 32,
+    "volume": 190
+   }
+  }
+ },
+ "CTF-Iztac-PG2": {
+  "portals": [],
+  "sounds": {}
+ },
+ "CTF-Klondike-PG1": {
+  "portals": [],
+  "sounds": {
+   "AmbModern.Looping.inwater1": {
+    "count": 8,
+    "radius": 32,
+    "volume": 245
+   }
+  }
+ },
+ "CTF-Mesmerize-PG1-SA": {
+  "portals": [
+   {
+    "at": [
+     661,
+     2096,
+     -127
+    ],
+    "across": 111,
+    "up": 273,
+    "one_way": true,
+    "next_entry": 1312
+   },
+   {
+    "at": [
+     -661,
+     -2096,
+     -127
+    ],
+    "across": 111,
+    "up": 273,
+    "one_way": true,
+    "next_entry": 1312
+   },
+   {
+    "at": [
+     -651,
+     2096,
+     -127
+    ],
+    "across": 115,
+    "up": 273,
+    "one_way": true,
+    "next_entry": 1312
+   },
+   {
+    "at": [
+     651,
+     -2096,
+     -127
+    ],
+    "across": 115,
+    "up": 273,
+    "one_way": true,
+    "next_entry": 1312
+   }
+  ],
+  "sounds": {}
+ },
+ "CTF-Nuance99-PG1-SA": {
+  "portals": [],
+  "sounds": {}
+ },
+ "CTF-Overflow-PG1": {
+  "portals": [
+   {
+    "at": [
+     -17,
+     1693,
+     -204
+    ],
+    "across": 420,
+    "up": 534,
+    "one_way": true,
+    "next_entry": 3384
+   },
+   {
+    "at": [
+     -17,
+     -1691,
+     -204
+    ],
+    "across": 420,
+    "up": 534,
+    "one_way": true,
+    "next_entry": 3384
+   }
+  ],
+  "sounds": {
+   "AmbAncient.Looping.adrips4": {
+    "count": 2,
+    "radius": 16,
+    "volume": 150
+   }
+  }
+ },
+ "CTF-PryXon-SA-RE3": {
+  "portals": [],
+  "sounds": {}
+ },
+ "CTF-Rankin-PG2-SA": {
+  "portals": [],
+  "sounds": {}
+ },
+ "CTF-Rune-RTE4": {
+  "portals": [],
+  "sounds": {
+   "AmbOutside.Looping.Stream2": {
+    "count": 2,
+    "radius": 64,
+    "volume": 190
+   },
+   "AmbAncient.Looping.drip01": {
+    "count": 2,
+    "radius": 32,
+    "volume": 190
+   },
+   "AmbAncient.Looping.drip02": {
+    "count": 2,
+    "radius": 32,
+    "volume": 190
+   },
+   "AmbOutside.Looping.swmp4": {
+    "count": 2,
+    "radius": 64,
+    "volume": 190
+   },
+   "AmbOutside.Looping.swmp8": {
+    "count": 2,
+    "radius": 64,
+    "volume": 190
+   },
+   "AmbOutside.Looping.swmp10": {
+    "count": 2,
+    "radius": 64,
+    "volume": 190
+   }
+  }
+ },
+ "CTF-Sprinta-SA-RE3": {
+  "portals": [],
+  "sounds": {}
+ },
+ "CTF-Talya-PG1": {
+  "portals": [],
+  "sounds": {}
+ }
+}

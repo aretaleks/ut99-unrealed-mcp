@@ -161,7 +161,10 @@ class Voxels:
             sl, P = self._sub(b["lo"], b["hi"])
             if P is None:
                 continue
-            inside = inside_brush(b, P)
+            # the 45 degree joints of add_tunnel's pieces run exactly through cell centres and would read as walls
+            p = doc.get(b["id"]).params
+            joint = b["csg"] == "subtract" and p.get("shape") == "mesh" and not p.get("group")
+            inside = inside_brush(b, P + (0.11, 0.23, 0.0) if joint else P)
             st[sl][inside] = {"subtract": OPEN, "add": SOLID, "semisolid": SEMI}[b["csg"]]
         self.state = st
         # portal barriers

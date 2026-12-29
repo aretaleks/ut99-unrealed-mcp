@@ -20,8 +20,9 @@ import random
 import numpy as np
 
 import flair
+import propkit
 from flair import _clip, _hull
-from mapgen import (PF_MASKED, PF_TWOSIDED, PF_UNLIT, MapDoc, Poly, add, orient_outward)
+from mapgen import (PF_AUTOVPAN, PF_MASKED, PF_NOTSOLID, PF_TRANSLUCENT, PF_TWOSIDED, PF_UNLIT, MapDoc, Poly, add, orient_outward)
 import texalign
 
 OPEN = 1
@@ -97,6 +98,10 @@ _SWAP = {a.lower(): b for p in TEAM_PAIRS for a, b in (p, p[::-1])}
 TEAM_ROLES = {"tech": {"pilaster": "SGTech1.Pillars.SG_pillarCROSSr", "belt": "RainFX.TStepRed", "emblem": "CTF.Starship.Wall4_red"},
               "industrial": {"belt": "RainFX.TStepRed", "emblem": "CTF.DecayedS.Dwall_red"},
               "ancient": {"belt": "Ancient.Base.A_bs3", "recess": "Ancient.Base.A_bs3", "emblem": "CTF.Ancient.Anc_red"}}
+# Ten-map test: the same red stripe round every base made maps look alike. Each map carries its team colour somewhere else.
+ACCENTS = {"belt": "belt", "plinth": "plinth", "pillars": "pilaster", "wainscot": "wainscot", "cornice": "cornice", "bays": "recess", "banners": "", "lights": ""}
+ACCENT_PART = {"plinth": "plinth", "pillars": "pilasters", "wainscot": "wainscot", "cornice": "cornice", "belt": "belt"}  # wall part that shows it
+TEAM_CLOTH = {"tech": "RainFX.TwallRed", "industrial": "RainFX.TwallRed", "ancient": "Ancient.Base.A_bs3"}
 
 
 WALL_PANELS = {  # framed pictures on a wall: [texture, glows]
@@ -189,7 +194,16 @@ def theme_of(d: MapDoc, theme: str = "", wall: str = "", team: int | None = None
         raise ValueError(f"theme must be one of {list(THEMES)}")
     T = {**THEMES[name], **getattr(d, "theme_textures", {}), "name": name}
     if team is not None:
-        T.update({k: swap_team_texture(v) if team else v for k, v in TEAM_ROLES[name].items()})
+        accent, own = getattr(d, "accent", ""), getattr(d, "theme_textures", {})
+        roles = dict(TEAM_ROLES[name])
+        if accent:  # one place for the colour, the rest stays neutral
+            col = own.get("team") or (TEAM_CLOTH[name] if accent in ("wainscot", "bays", "banners") else roles["belt"])
+            roles = {"emblem": roles["emblem"], "team": col}
+            if ACCENTS[accent]:
+                roles[ACCENTS[accent]] = own.get("team") or (TEAM_ROLES[name].get(ACCENTS[accent]) or col)
+        if own.get("emblem"):
+            roles["emblem"] = own["emblem"]
+        T.update({k: swap_team_texture(v) if team else v for k, v in roles.items()})
     return T
 
 
@@ -537,7 +551,7 @@ def wall_trim(d: MapDoc, room: Room, T: dict, parts: list[str], tex_size, wainsc
     elif "belt" in parts and room.height >= 288:
         band(z0 + wainscot_height, z0 + wainscot_height + 32, 8, T.get("belt", T["trim"]), "DetailBelt", bevel_top=True)
     if "cornice" in parts and room.height >= 192 and not room.sky:
-        band(z1 - 32, z1, 16, T["trim"], "DetailCornice", bevel_bottom=True)
+        band(z1 - 32, z1, 16, T.get("cornice", T["trim"]), "DetailCornice", bevel_bottom=True)
     return out
 
 
@@ -884,6 +898,14 @@ def emblem(w: Wall, u: float, z: float, size: float, T: dict, tex_size, team: in
     return out + [light(w.at(u, 64, z), brightness, 12, 0, 0, team)]
 
 
+def banner(w: Wall, u: float, z1: float, T: dict, team: int, width: float = 72, tall: float = 176) -> list[tuple]:
+    """Cloth in the team's colour hanging from a rod, cut to a point at the bottom."""
+    h = width / 2
+    return [w.panel([(u - h, z1), (u - h, z1 - tall + h), (u, z1 - tall), (u + h, z1 - tall + h), (u + h, z1)], 0, 4, "semisolid", T["team"], "DetailBanner", tex_scale=1.0),
+            w.panel([(u - h - 8, z1), (u + h + 8, z1), (u + h + 8, z1 + 8), (u - h - 8, z1 + 8)], 0, 12, "semisolid", T["trim"], "DetailBanner"),
+            light(w.at(u, 72, z1 - tall / 2), 110, 14, 0, 0, team)]
+
+
 def flame(c, T, tex_size, tall: float = 56) -> list[tuple]:
     """Animated fire standing on c: a camera-facing sprite actor, no brush (fire sheets in the BSP cost invisible walls)."""
     return [("actor", {"class": "Light", "package": FLAME.split(".")[0], "group": "DetailFlame",
@@ -907,6 +929,178 @@ def brazier(xy, z, T, tex_size, brightness=160, hue=24, saturation=110, team=Non
     return out + flame((x, y, b - 4), T, tex_size, 56) + [light((x, y, b + 24), brightness, 30, hue, saturation, team)]
 
 
+def marker(xy, z, height: float, T: dict, tex_size, team=None) -> list[tuple]:
+    """Tall post that marks a flag stage from afar: a tapered stone pylon with a fire (temple / castle) or a light mast (tech; Command)."""
+    x, y, g = xy[0], xy[1], "DetailMarker"
+    sq = lambda r, h: [(x - r, y - r, h), (x + r, y - r, h), (x + r, y + r, h), (x - r, y + r, h)]  # noqa: E731
+    top = z + height
+    if T["name"] == "ancient":
+        out = [solid(loft(sq(28, z), sq(28, z + 16)), "semisolid", T["trim"], g), solid(loft(sq(24, z + 16), sq(16, top - 16)), "semisolid", T["relief"], g),
+               solid(loft(sq(16, top - 16), sq(28, top)), "semisolid", T["trim"], g)]
+        return out + flame((x, y, top - 4), T, tex_size, 72) + [light((x, y, top + 32), 190, 24, 24, 110, team)]
+    tex, w, h = T["ceiling_light"]
+    return [solid(loft(sq(24, z), sq(16, z + 32)), "semisolid", T["bracket"], g), box([x - 8, y - 8, z + 32], [x + 8, y + 8, top - 40], "semisolid", T["beam"], g),
+            box([x - 20, y - 20, top - 40], [x + 20, y + 20, top], "semisolid", tex, g, face_flags={"sides": PF_UNLIT}, face_textures={"top": T["bracket"], "bottom": T["bracket"]},
+                tex_scale=round(40 / max(w, h), 4)), light((x, y, top + 24), 190, 24, 150, 60, team)]
+
+
+# Fluids to look at: surface texture, fall texture, looping sound, light hue / saturation. [data] Command's slime hums with aslime2,
+# Anfractuous' lava bubbles, Rune's water runs with Stream2 - all as ambient sounds at the fluid.
+LIQUIDS = {"lava": ("GenFluid.lava.Lava2", "GenFluid.lava.Lava1", "AmbAncient.Looping.lava31", 16, 60),
+           "slime": ("GenFluid.Water.Goopm", "GenFluid.Water.Goopm", "AmbAncient.Looping.aslime2", 64, 90),
+           "water": ("GenFluid.Water.waterpc", "GenFluid.Water.WaterFal", "AmbOutside.Looping.Stream2", 145, 170)}
+
+
+BARS = "DecayedS.Mask.dmesh3m"  # open bars: the tech / industrial grates hide what is behind them
+
+
+def sound(at, name: str, radius: int = 32, volume: int = 100, pitch: int = 64) -> tuple:
+    """Looping sound; heard up to 25 * (radius + 1) uu."""
+    return ("actor", {"class": "AmbientSound", "package": name.split(".")[0], "group": "AmbientSound", "location": [round(v) for v in at],
+                      "props": {"AmbientSound": f"Sound'{name}'", "SoundRadius": int(radius), "SoundVolume": int(volume), "SoundPitch": int(pitch)}})
+
+
+def swirl(x, y, floor_z, hue: int = 200) -> list[tuple]:
+    """What makes a portal visible: the spinning translucent sprite Overflow, BrokenLimits and Mesmerize all use, a light and a hum.
+    A Teleporter itself is invisible in the game."""
+    return [("actor", {"class": "Light", "package": "SpaceFX", "group": "PortalSwirl", "location": [round(x), round(y), round(floor_z + 60)],
+                       "props": {"bHidden": "False", "bUnlit": "True", "LightType": "LT_None", "Style": "STY_Translucent", "DrawType": "DT_Sprite",
+                                 "Texture": "WetTexture'SpaceFX.worm3f'", "DrawScale": "0.600000"}}),
+            light((x, y, floor_z + 84), 150, 8, hue, 60), sound((x, y, floor_z + 60), "AmbModern.Looping.hum1", 8, 128)]
+
+
+def wall_hug(sp: Space, p, floor_z: float) -> tuple[float, int]:
+    """Distance from p to the nearest wall, and how many of 16 directions meet one within 128."""
+    t = np.arange(4, 804, 4.0)
+    a = np.arange(16) * math.pi / 8
+    P = np.stack([p[0] + np.outer(np.cos(a), t), p[1] + np.outer(np.sin(a), t), np.full((16, len(t)), floor_z + 72.0)], -1)
+    hit = sp.state(P.reshape(-1, 3)).reshape(16, len(t)) != 1
+    dist = np.where(hit.any(1), t[hit.argmax(1)], 804.0)
+    return float(dist.min()), int((dist <= 128).sum())
+
+
+def walk_ahead(sp: Space, foot, yaw: float, reach: int = 1536) -> int:
+    """How far a player can run straight on from foot = [x, y, floor z], steps up or down to 24 per 16 included."""
+    c, s, z = math.cos(math.radians(yaw)), math.sin(math.radians(yaw)), float(foot[2])
+    for t in range(16, reach + 1, 16):
+        P = [[foot[0] + c * t - s * w, foot[1] + s * t + c * w] for w in (-20, 0, 20)]
+        col = np.array([[*p, z + h] for h in (32, 70) for p in P], float)
+        if (sp.state(col) != OPEN).any():
+            return t - 16
+        h = np.arange(24, -33, -4)
+        st = sp.state(np.array([[*P[1], z + v] for v in h], float))
+        solid_ = np.flatnonzero(st != OPEN)
+        if not len(solid_):
+            return t - 16  # an edge
+        z += float(h[solid_[0]]) if solid_[0] else 24
+    return reach
+
+
+def arrival_yaw(sp: Space, foot) -> tuple[float, int]:
+    """Direction with the longest run from an arrival spot, straight or diagonal first."""
+    r = [(walk_ahead(sp, foot, a) * (1.0 if a % 45 == 0 else 0.85), -a, a) for a in np.arange(0, 360, 22.5)]
+    a = float(max(r)[2])
+    return a, walk_ahead(sp, foot, a)
+
+
+def portal_faults(d: MapDoc) -> list[str]:
+    """[community] Portals: scarce, a short hop that mostly changes height, never next to each other, entries against a wall and never
+    loose in a room. [data] 3 of 18 pool maps have them: 1-2 entries per base, 111-670 across, 88-534 up, entries 1300+ apart,
+    36-80 from the nearest wall with walls within 128 in 6+ of 16 directions, all one-way."""
+    T = [e for e in d.elements if e.kind == "teleporter"]
+    by, out, pairs = {e.params.get("tag"): e for e in T}, [], []
+    sp = Space(d) if T else None
+    for e in T:
+        t = by.get(e.params.get("url") or None)
+        if t is None:
+            continue
+        a, b = np.array(e.params["location"], float), np.array(t.params["location"], float)
+        pairs.append((e, t, a, b))
+        at, run, up = [round(v) for v in a], float(np.hypot(*(b - a)[:2])), float(abs(b[2] - a[2]))
+        near, sides = wall_hug(sp, a, a[2] - 40)
+        yaw = float(t.params.get("yaw", 0))
+        ahead, best = walk_ahead(sp, b - [0, 0, 40], yaw), arrival_yaw(sp, b - [0, 0, 40])
+        if ahead < min(512, 0.6 * best[1]):
+            out.append(f"Portal exit faces a wall: coming out of #{e.id} at {[round(v) for v in b]} you look along yaw {yaw:.0f} with {ahead:.0f} of floor ahead; yaw {best[0]:.0f} has {best[1]:.0f}")
+        if near > 80 or sides < 5:  # a flat wall 80 away fills 5 of the 16 directions, a crate 3
+            out.append(f"Portal in the open: #{e.id} at {at}, {near:.0f} from the nearest solid: put the entry against a real wall, not cover (40-80 from it), best in a niche, corner or doorway")
+        if run > 800:
+            out.append(f"Portal #{e.id} at {at} leads {run:.0f} away: keep the exit within 800, players must know where they come out")
+        if up < 80:
+            out.append(f"Portal #{e.id} at {at} changes height by only {up:.0f}: a portal is for reaching another level (80+), otherwise use a corridor")
+    for i, (e, t, a, _b) in enumerate(pairs):
+        for e2, t2, a2, b2 in pairs[i + 1:]:
+            if {e.id, t.id} != {e2.id, t2.id} and min(np.linalg.norm(a - a2), np.linalg.norm(a - b2)) < 768:
+                out.append(f"Portals side by side: #{e.id} at {[round(v) for v in a]} and #{e2.id} at {[round(v) for v in a2]}: players can't tell which leads where; keep them 768+ apart")
+    n = len({frozenset((e.id, t.id)) for e, t, *_ in pairs})
+    if n > 4:
+        out.append(f"Too many portals: {n} on the map; use at most 1-2 per base")
+    return out
+
+
+def _flow(p: dict, normal, tex: str, size: float, tex_size, flags: int, pick=None) -> None:
+    """Texture the faces of a mesh looking along `normal` with a fluid running down: the panned V axis must point UP (Rune, Klondike)."""
+    n = np.array(normal, float)
+    side = np.array([-n[1], n[0], 0.0])
+    su, _sv = tex_size(tex)
+    k = su / size
+    m = {"texture": tex, "flags": flags, "u": [float(v) * k for v in side], "v": [0.0, 0.0, k], "pan": [0, 0]}
+    out = []
+    for q in p["polys"]:
+        c = np.cross(np.array(q[1], float) - q[0], np.array(q[2], float) - q[0])
+        hit = abs(float(c @ n)) > 0.99 * float(np.linalg.norm(c)) and (pick is None or pick(np.mean(np.array(q, float), 0)))
+        out.append({**m, "origin": [float(v) for v in np.mean(np.array(q, float), 0) - side * size / 2]} if hit else {"texture": p["texture"]})
+    p["polytex"] = out
+
+
+def liquid_wall(w: Wall, z0: float, width: float, height: float, kind: str, T: dict, tex_size, depth: float = 64) -> list[tuple]:
+    """Fluid running down inside the wall behind a flush mesh: seen and heard, never touched."""
+    surf, fall, snd, hue, sat = LIQUIDS[kind]
+    g, h = "LiquidWall", width / 2
+    sq = lambda a, b, c, e: [(a, c), (b, c), (b, e), (a, e)]  # noqa: E731
+    hole = w.panel(sq(-h, h, z0, z0 + height), 0, -depth, "subtract", T["recess"], g, face_textures={"bottom": surf})
+    p = hole[1]
+    back = w.at(0, -depth, 0)
+    c = p["location"]
+    _flow(p, (*w.n[:2], 0), fall, 128, tex_size, PF_UNLIT | PF_AUTOVPAN,
+          lambda q: abs((q[0] + c[0] - back[0]) * w.n[0] + (q[1] + c[1] - back[1]) * w.n[1]) < 1)
+    # 4 short at the top: a mesh that closes the hole makes it a zone of its own, which the engine doesn't draw (no portal leads there)
+    out = [hole, w.panel(sq(-h, h, z0, z0 + height - 4), -12, -4, "semisolid", BARS, g, poly_flags=PF_MASKED | PF_TWOSIDED)]
+    f = 12
+    for r in (sq(-h - f, -h, z0, z0 + height), sq(h, h + f, z0, z0 + height), sq(-h - f, h + f, z0 + height, z0 + height + f), sq(-h - f, h + f, z0 - f, z0)):
+        out.append(w.panel(r, 0, 8, "semisolid", T["trim"], g, tex_scale=fit_scale(f, tex_size(T["trim"])[1])))
+    zm = z0 + height * 0.5
+    return out + [light(w.at(0, -depth / 2, zm), 150, 10, hue, sat), light(w.at(0, 48, zm), 90, 12, hue, sat), sound(w.at(0, -depth / 2, z0 + 24), snd)]
+
+
+def fountain(w: Wall, floor: float, z: float, width: float, kind: str, T: dict, tex_size) -> list[tuple]:
+    """Rune's flag room: a spout high on the wall, a thin see-through stream, a low basin (rim 20: walked over, no water zone, no splash)."""
+    surf, fall, snd, hue, sat = LIQUIDS[kind]
+    g, r, b, dep = "Fountain", width / 2, 64 + width / 2, 112
+    sq = lambda a, c, lo, hi: [(a, lo), (c, lo), (c, hi), (a, hi)]  # noqa: E731
+    if T["name"] == "ancient":
+        out = [w.panel(sq(-r - 16, r + 16, z + 16, z + 64), 0, 24, "semisolid", T["relief"], g), w.panel(sq(-r - 8, r + 8, z, z + 16), 0, 40, "semisolid", T["trim"], g)]
+    else:
+        k = r + 8
+        octo = [(-k * .4, z), (k * .4, z), (k, z + k * .6), (k, z + k * 1.4), (k * .4, z + 2 * k), (-k * .4, z + 2 * k), (-k, z + k * 1.4), (-k, z + k * .6)]
+        out = [w.panel([(round(a), round(e)) for a, e in octo], 0, 40, "semisolid", T["pipe"], g)]
+    for a, c, s0, s1 in ((-b - 16, b + 16, dep - 16, dep), (-b - 16, -b, 0, dep - 16), (b, b + 16, 0, dep - 16)):
+        out.append(w.panel(sq(a, c, floor, floor + 20), s0, s1, "semisolid", T["trim"], g))
+    water = [w.at(u, s, floor + 14) for u, s in ((-b, 0), (b, 0), (b, dep - 16), (-b, dep - 16))]
+    thin = PF_TRANSLUCENT | PF_TWOSIDED | PF_NOTSOLID
+    sheets = [(water, None)]
+    zt = z - 2
+    sheets.append(([w.at(u, 32, h) for u, h in ((-r, floor + 16), (r, floor + 16), (r, zt), (-r, zt))], (*w.n[:2], 0)))
+    for q, n in sheets:
+        c = np.round(np.mean(np.array(q, float), 0))
+        e = dict(shape="mesh", csg="nonsolid", location=[float(v) for v in c], polys=[[[float(v) for v in np.array(i) - c] for i in q]],
+                 texture=surf if n is None else fall, group=g, poly_flags=thin | PF_AUTOVPAN)
+        if n is not None:
+            _flow(e, n, fall, width, tex_size, 0)
+        out.append(("brush", e))
+    return out + [light(w.at(0, 72, floor + 72), 120, 12, hue, sat), sound(w.at(0, 48, floor + 40), snd, 24, 110)]
+
+
 def wall_panel(w: Wall, u: float, z: float, width: float, height: float, tex: str, glows: bool, T: dict, tex_size,
                hue: int = 160, saturation: int = 120, team=None) -> list[tuple]:
     """Framed picture on a wall (screen, gauges, vent, mask, stained glass), its texture fitted once."""
@@ -923,8 +1117,8 @@ def wall_panel(w: Wall, u: float, z: float, width: float, height: float, tex: st
 
 
 # --------------------------------------------------------------------------- props: cover that isn't a pile of boxes
-PROPS = {"ancient": ("rubble", "ruined_wall", "broken_column", "sarcophagus", "altar", "obelisk", "urns", "vases"),
-         "synthetic": ("drums", "tank", "generator", "console", "barrier")}
+PROPS = {"ancient": ("rubble", "ruined_wall", "broken_column", "sarcophagus", "altar", "obelisk", "urns", "vases") + propkit.FLOOR["ancient"],
+         "synthetic": ("drums", "tank", "generator", "console", "barrier") + propkit.FLOOR["synthetic"]}
 
 
 VASE_UP = 28  # UnrealShare.Vase stands this far above the floor (its collision height; Iztac, Nuance99)
@@ -944,7 +1138,7 @@ def doorways(d: MapDoc) -> list[tuple]:
             continue
         c = (lo + hi) / 2
         for k in (0, 1):
-            if hi[1 - k] - lo[1 - k] > 512:
+            if hi[1 - k] - lo[1 - k] > (1024 if hi[k] - lo[k] <= 256 else 512):  # a wide gate through a wall is an opening too
                 continue
             for s, edge in ((-1, lo[k]), (1, hi[k])):
                 for f in (lo[2], hi[2] - 288) if p.get("group") == "StairsTunnel" else (lo[2],):
@@ -958,10 +1152,32 @@ def doorways(d: MapDoc) -> list[tuple]:
     return out
 
 
+def prop_lanes(d: MapDoc) -> list[tuple]:
+    """Where cover is in the way: in front of openings, and where two passages run into each other (CTF-Sluice: drums and a tank stood
+    in such a corner, and the mouths there open only on half their width, so doorways() doesn't see them)."""
+    P = []
+    for e in d.elements:
+        p = e.params
+        if e.kind != "brush" or p.get("csg") != "subtract" or p.get("group") not in (None, "", "Doors", "StairsTunnel"):
+            continue
+        loc, polys = d.brush_polys(e)
+        V = np.array([v for q in polys for v in q.verts], float) + np.array(loc, float)
+        lo, hi = V.min(0), V.max(0)
+        if min(hi[:2] - lo[:2]) <= 640 and hi[2] - lo[2] >= 96:
+            P.append((e.id, lo, hi, p.get("room")))
+    out = doorways(d)
+    for n, (i, lo, hi, room) in enumerate(P):
+        for _j, lo2, hi2, room2 in P[:n]:
+            a, b = np.maximum(lo, lo2), np.minimum(hi, hi2)
+            if min(b[:2] - a[:2]) >= 64 and abs(lo[2] - lo2[2]) <= 32 and not (room and room == room2):
+                out.append((i, a[:2], b[:2], float(a[2])))
+    return out
+
+
 def in_doorway(d: MapDoc, lo, hi, lanes=None) -> int | None:
     """Id of the opening whose running lane the box lo..hi stands in, if any."""
-    for i, a, b, f in doorways(d) if lanes is None else lanes:
-        if lo[2] < f + 72 and hi[2] > f + 8 and all(min(hi[k], b[k]) - max(lo[k], a[k]) > 16 for k in (0, 1)):
+    for i, a, b, f in prop_lanes(d) if lanes is None else lanes:
+        if lo[2] < f + 72 and hi[2] > f + 8 and all(min(hi[k], b[k]) - max(lo[k], a[k]) > min(16, (hi[k] - lo[k]) / 2) for k in (0, 1)):
             return i
     return None
 
@@ -1001,7 +1217,14 @@ def cramped_mouths(d: MapDoc, need: float = 288) -> list[tuple]:
         for u in us:
             P = np.zeros((int(need // 16), 3))
             P[:, k], P[:, 1 - k], P[:, 2] = edge + s * (8 + 16 * np.arange(len(P))), u, f + 72
-            hit = np.flatnonzero(sp.state(P) != OPEN)
+            shut = sp.state(P) != OPEN
+            for up in range(1, len(P) + 1):  # a floor that climbs is a ramp, not a wall
+                hit = np.flatnonzero(shut)
+                if not len(hit) or hit[0] < up:
+                    break
+                P[hit[0]:, 2] += 16
+                shut[hit[0]:] = sp.state(P[hit[0]:]) != OPEN
+            hit = np.flatnonzero(shut)
             free.append(16 * hit[0] if len(hit) else need)
         if inside and np.mean(np.array(free) < need) > 0.7:
             m = c.copy()
@@ -1162,7 +1385,8 @@ def prop(kind: str, c, yaw: float, T: dict, tex: str = "", accent: str = "", see
     if kind not in PROPS[fam]:
         raise ValueError(f"{T['name']} props: {PROPS[fam]}")
     rng, g, z = random.Random(seed), "Prop_" + kind, c[2]
-    tex, accent = tex or T["relief"], accent or T["trim"]
+    m = propkit.MATERIAL.get(kind, (T["relief"], T["trim"]))
+    tex, accent = tex or m[0], accent or m[1]
     if kind not in ("rubble", "ruined_wall"):
         yaw = round(yaw / 90) * 90
     ca, sa = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
@@ -1184,6 +1408,9 @@ def prop(kind: str, c, yaw: float, T: dict, tex: str = "", accent: str = "", see
         return solid(loft([(*at(x0, y), z + h) for y, h in sec], [(*at(x1, y), z + h) for y, h in sec]), "semisolid", t, g)
     lying = [(-16, 0), (16, 0), (38, 22), (38, 54), (16, 76), (-16, 76), (-38, 54), (-38, 22)]
     out = []
+    if kind in propkit.FLOOR[fam]:
+        fire = lambda x, y, h: flame((*at(x, y), z + h), T, lambda _: [32, 64], 56) + [light((*at(x, y), z + h + 40), 150, 24, 24, 110)]  # noqa: E731
+        return propkit.floor_prop(kind, (up, run, rect, octa), rng, tex, accent, fire)
     if kind == "rubble":  # heap spreading out of a corner: big blocks at the back, small ones in front
         n, put = count or rng.randint(4, 8), []
         for i in range(n):
@@ -1286,6 +1513,11 @@ def room_looks(d: MapDoc, pixels) -> dict:
             "groups": {f"#{r[0]}": r[1] for r in rooms}, "props": props}
 
 
+def is_water(tex: str) -> bool:
+    """Water is blue in both bases (Rune): not a team colour."""
+    return ".water.w" in tex.lower() or ".water.gwater" in tex.lower()
+
+
 def enemy_textures(d: MapDoc, colour) -> list[str]:
     """Clearly red surfaces within 1000 of the blue flag and blue ones near the red flag."""
     out = set()
@@ -1294,7 +1526,7 @@ def enemy_textures(d: MapDoc, colour) -> list[str]:
             p = e.params
             if e.kind == "brush" and math.dist(p["location"][:2], f["location"][:2]) < 1000:
                 for t in {p.get("texture"), *(p.get("face_textures") or {}).values(), *(q.get("texture") for q in p.get("polytex") or [])}:
-                    if t and colour(t) == ("blue", "red")[int(f["team"])]:
+                    if t and not is_water(t) and colour(t) == ("blue", "red")[int(f["team"])]:
                         out.add(f"{t} in the {('red', 'blue')[int(f['team'])]} base (#{e.id})")
     return sorted(out)
 

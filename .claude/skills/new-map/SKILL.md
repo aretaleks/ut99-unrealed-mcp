@@ -28,7 +28,8 @@ Arguments: `$ARGUMENTS`. The first word is the map name (prefix `CTF-` if missin
   Place props where they don't block routes or create hiding spots; rotate180 symmetry keeps sign text readable.
 - **Theme:** pick one coherent texture set with `list_texture_packages` / `list_textures`. Stock packages only, unless the user names custom ones.
 - **Features:** map them to the design skill's tools:
-  - kickers or teleporters: `add_kicker` / `add_teleporter`;
+  - kickers: `add_kicker`; portals only if they fit the map, 1 per base, to a level right above: `add_teleporter`;
+  - fluids to see and hear, if the style allows: `add_grate_floor(liquid=...)`, `add_liquid_wall`, `add_fountain`;
   - hazards: `add_hazard_pit`, punishers only;
   - vistas: `add_window`;
   - sky: `add_skybox`;
@@ -52,6 +53,7 @@ Follow "Building a map with the unrealed MCP" in the design skill:
 6. `build_map`.
 7. `render_view()`: look at the built map, compare with a reference map, improve bare rooms, rebuild.
 8. `map_metrics`.
+9. `compare_maps()` against your last maps: change what repeats (flag stand, accent, exits, middle, props).
 
 Fix every FAIL, and WARNs where reasonable, then rebuild. The `build_map` report includes a texture summary, which must show 0 seams and 0 corner steps for the generated geometry (problems inside copied `add_asset` prefabs are listed separately under `from_copied_assets`).
 

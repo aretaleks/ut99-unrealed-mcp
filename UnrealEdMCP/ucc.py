@@ -117,8 +117,8 @@ def build(t3d_path: Path, out_unr: Path, packages: set[str], light: bool = True,
     tmp_save = out_unr.with_name("Save.tmp")
 
     # The 469e exec commandlet occasionally GPFs (stale viewport/camera state, memory-layout dependent):
-    # retry once, and keep the crash text of failed attempts for diagnosis.
-    for attempt in range(2):
+    # retry up to three times, and keep the crash text of failed attempts for diagnosis.
+    for attempt in range(4):
         out, log = _run(["exec", str(script)])
         (WORK / "last_build.log").write_text(log, encoding="utf-8")
         ok = "Success" in out and out_unr.exists() and out_unr.stat().st_mtime >= script.stat().st_mtime

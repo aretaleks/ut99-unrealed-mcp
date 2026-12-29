@@ -1,0 +1,45 @@
+"""What a set of map projects has in common (ten-map test: every map used the same recipe)."""
+from __future__ import annotations
+
+from collections import Counter
+
+import stands
+from mapgen import MapDoc
+
+
+def fingerprint(d: MapDoc) -> dict:
+    B = [e.params for e in d.elements if e.kind == "brush"]
+    group = lambda p: str(p.get("group") or "")  # noqa: E731
+    floors = Counter()
+    for p in B:
+        if p.get("csg") == "subtract" and group(p) in ("", "Rooms") and p.get("shape") in ("box", "prism", "cylinder"):
+            h = p["size"][2] if p["shape"] == "box" else p["height"]
+            floors[round(p["location"][2] - h / 2)] += 1
+    tun = [p for p in B if group(p) == "StairsTunnel"]
+    ramps = [p for p in B if (p.get("shape") == "wedge" or group(p) == "Ramps") and not int(p.get("poly_flags") or 0) & 1]
+    tex = Counter(t for p in B if p.get("csg") == "subtract" for t in {p.get("texture"), *(p.get("face_textures") or {}).values()} if t)
+    design = {p["design"] for p in B if p.get("design")} or ({"stepped stage"} if any(group(p) == "FlagStage" for p in B) else {"none"})
+    plans = Counter(str(p["room"]).rstrip("0123456789") for p in B if p.get("room"))
+    props = Counter(group(p) for p in B if group(p).startswith(("Prop_", "Wall_")) or group(p) in ("Stacks", "DetailBrickHole", "DetailBrickLoose"))
+    ways = {"stairs": len(tun), "ramps": len(ramps), "lifts": sum(e.kind == "mover" for e in d.elements), "kickers": sum(e.kind == "kicker" for e in d.elements),
+            "portals": sum(e.kind == "teleporter" and bool(e.params.get("url")) for e in d.elements),
+            "planks": sum(group(p) == "Planks" for p in B), "force fields": sum(group(p) == "ForceField" for p in B)}
+    return {"flag stand": sorted(design), "team colour": d.accent or "belt", "theme": d.theme,
+            "floor levels": [z for z, n in floors.most_common(5)], "ways up": {k: v for k, v in ways.items() if v},
+            "stair widths": sorted({round(min(p["size"][:2])) for p in tun}), "room plans": dict(plans), "plain rectangles": stands.plain_rooms(d)["share"],
+            "wall details": sorted({group(p)[6:] for p in B if group(p).startswith("Detail")}), "props": sorted(k.replace("Prop_", "") for k in props),
+            "main textures": [t for t, _ in tex.most_common(4)]}
+
+
+def compare(docs: dict[str, MapDoc]) -> dict:
+    F = {n: fingerprint(d) for n, d in docs.items()}
+    rep = []
+    for key in next(iter(F.values())):
+        c = Counter()
+        for f in F.values():
+            v = f[key]
+            c.update({str(x) for x in (v if isinstance(v, (list, dict)) else [v]) if x not in ("", None)} if key != "plain rectangles" else [])
+        for v, n in c.most_common():
+            if n > max(1, len(F) / 3) and key != "theme":
+                rep.append(f"{key}: {v} in {n} of {len(F)}")
+    return {"maps": F, "repeated": rep}

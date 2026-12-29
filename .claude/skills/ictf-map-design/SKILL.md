@@ -70,6 +70,11 @@ Rules are tagged by where they come from:
   - `map_metrics` tests every pair of spots within 1536uu of the two flags; there must be **zero** with line of sight.
   - **[data]** Every pool map keeps sightlines of 3000uu or more below 1%.
 - **[community]** Flag rooms need many entrances. Otherwise a team that takes the lead can mass-defend too easily. Aim for 3 or more, and 4+ is better.
+- **[community]** **Many entrances, but never a row of equal doors.** A square room with four or five identical, evenly spread doors that all lead to mid feels soulless and plays the same whichever you take. Write an exit table before drawing the flag room: for each exit its side, width, height, form, length and where it goes. No two rows alike.
+  - **[data]** On 15 of 17 pool maps the widest exit is 1.7+ times the narrowest (median 2.6: Duku 2.6, Talya 3.3, Overflow 6.2), and on 13 of 16 they leave on 2+ floor heights (Iztac and Anfractuous 3). Cenote and Voltaic have five exits, all 320–391 wide. `map_metrics` warns about both.
+  - Mix the forms: one wide opening (600+), a stair down, a way up to a balcony (lift, kicker, stair), a narrow side door (320), a drop or a portal. Leave one side closed rather than putting a door in every wall.
+  - Not every exit goes to mid: let at least one lead through a side room or into another exit's route, so defenders have to read where an attacker comes from.
+- **[community]** **Lopsided bases add variety** (Iztac, Talya, Anfractuous are often named as the best to play): left and right side of a base differ in height, length and kind of room, and `rotate180` keeps it fair. **[data]** Only 34–60% of the base floor on those three has a counterpart on the other side of the flag. It is a taste, not a rule: Klondike, Command and Overflow are 95%+ mirrored and just as liked, but their exits still differ.
 - **[community]** (CTF-Byproduct]I[ remake) **No big open flag-room area.** One open space around the flag lets a few defenders cover every entrance at once (easy mass defence). Break it up with bridges, balconies or an upper deck crossing the base, and columns - the original's in-base bridges did this.
 - **[community]** (CTF-Byproduct]I[ remake) Bridges and balconies that look into the midfield must not reopen base-to-base sight: screen their open side with glass (a see-through blocker, `add_window` behind a glass prop) and hang cover (a gantry) above head height across the mid axis.
 
@@ -80,6 +85,15 @@ Rules are tagged by where they come from:
   - **[data]** Liked maps keep dead-end spots near the flags at 1–12%. Coldrush had 18.8%, with two houses beside each base. `map_metrics` checks this as "no hiding pockets near the flags".
 - Use these for cover and height inside a room instead: pillars (semisolid), low walls, ledges and platforms **attached to room walls**, ramps, raised walkways along walls, pits. Avoid closed boxes that players can walk into, and one-door side rooms.
 - A flag room is a real carved room, roughly 768–1280uu across with 384–640uu headroom, with 3–4+ wide entrances. It is **not** a slice of a big hall marked off with zone portals.
+- **[community]** (PuTZe on CTF-Cenote) **Every flag room needs its own special feature.** Cenote's plays fine but is "too perfectly straight"; Rune, Acrony, Duku and Command have very distinct flag rooms. Decide on it before drawing the room, and write it in the layout spec.
+  - **[data]** The flag's floor is never the whole room: 19–76% of the floor seen from the flag is on another level on the eight most-played maps (Duku 50%, Command 43%, Acrony 41%, Rune 19%), but 0–4% on Tenement, Lowtown, Cenote and Voltaic. `map_metrics` warns under 15%.
+  - What they do: Duku, Iztac and Overflow put the flag on a stage above a lower floor; Command and Anfractuous have walkways round a lower one; Acrony has a platform between two pillars under huge curved beams; Nuance99 a round opening to the sky.
+  - Use `add_flag_stage`: a pyramid, a terrace against a wall or a sunken court, with markers and a skylight. Or build a pit, a gallery or an upper walkway by hand. Add one landmark that exists nowhere else on the map.
+  - Don't use the same feature on every map. A different height alone isn't a feature: combine level, shape, light and landmark.
+- **[community]** (Ten-map test) **Vary the flag stand's design, not only its height.** A terrace up and a court down felt like the same stand. `add_flag_stand(room, design, facing)` builds six types: `walk` (Duku: raised walk round a lower floor), `ramp` (Nuance: the whole back half ramps up), `ledge` (Iztac, Anfractuous), `pier` (Talya: a cross of walks), `ruin` (Rune), `pillars` (Acrony). Call it right after the room and before its doors; it returns the floor height for each door. Never the same design as on the last maps.
+- **[community]** (Ten-map test) **No long view from the flag stand.** Players dislike looking 3,900 down a lane from the flag (Sluice). Keep it under 2,300. **[data]** Pool: 1,192-2,696. Offset the door, bend the passage, or hang a force field in the opening (`add_force_field`, Klondike): players see it, and shots stop.
+- **[community]** (Ten-map test) **Not every room is a rectangle.** At most half may be: `add_room(shape='L' | 'T' | 'cross' | 'octagon' | 'hexagon' | 'trapezoid' | 'apse' | 'round' | 'bent')`, or cut corners that take 6%+ of the floor.
+- **[community]** (Ten-map test) **Break the standard recipe.** Four exits (level, up, down, side), floors at -192 / 0 / +192, 320-wide stairs and a solid block in the middle on every map is "same but different". Change the number of exits and levels, let exits merge, leave some middles open. Before finishing, run `compare_maps` with your last maps.
 - A typical pool-like structure, per base: flag room → 2–3 base rooms or routes → midfield, which is 1–3 connected spaces rather than one arena. Total about 8–14 distinct spaces, with ceiling heights that vary per room.
 
 **Ramps and stairs** (from the review of CTF-Motherlode)
@@ -107,12 +121,17 @@ Rules are tagged by where they come from:
     - `"inset"` (w00t, ]STORM[): a square glowing inlay just below the floor.
   - **[community]** **Fit the centre texture to the pad.** World-aligned pad textures show a random, wrongly scaled slice and look off (user, on the first generated pads). **[data]** The community pads with a marked centre (Overflow, Spirit, SpiritRedux, TurboB1, Naos) all show one tile across the centre, with the texture's middle on the pad's middle; only the rims stay world-aligned. `add_kicker` fits the centre that way. Pick a centre texture that is one finished image (a pad graphic, round light, target or carved disc: `ArenaTex.RING`, `SkyCity.Light.LiteBotm`, `Mine.Switch.Ring`, `Atropos.Lights.sqAb`, `Ancient.Deco.az-3a`, `Ancient.Deco.DCRL`), not a tiling surface or a striped panel. Ancient and castle maps get the carved discs by default.
   - Give the centre a texture that stands out from the floor (`center_texture`), keep the light (`light_hue`), and use the same design for every kicker on the map so players learn it. On tech or industrial maps, a steam or smoke column (`beam_texture="HubEffects.Steam1"`) makes it visible from afar (PryXon, NIXLE).
-  - `add_teleporter(a, b, two_way=True)` makes a pair of portals.
+  - **[community]** **Portals (`add_teleporter`): on some maps only, where they fit, and scarce.** They take you somewhere very near, mostly to another height, and never stand next to each other, because players then can't tell which leads where. Overflow is the best example (played most), then BrokenLimits.
+    - **[data]** Only 3 of 18 pool maps have any. All are one-way and lead **up**, by 88–534, with the exit 111–670 away sideways. Overflow has one per base: a niche under the balcony that puts you on the bridge right above it, facing midfield. BrokenLimits and Mesmerize have two per base, 1300+ apart.
+    - All three mark the entry with the same spinning swirl and hum; `add_teleporter` adds them (a bare Teleporter is invisible). It refuses exits over 800 away, height changes under 80 and portals within 768 of each other.
+    - **[community]** The entry stands **against a wall, never loose in a room**. **[data]** All 10 pool entries are 36–80 from the nearest wall, most in a niche or corner. The tool refuses others. Give it its own niche (`add_alcove`) or doorway off the running line. Use one instead of a lift or kicker to a level, not as well as one.
+  - **[community]** (Bergfried) **A portal's exit looks along a way out**, never at a wall or into a dead end. Leave out `yaw`: `add_teleporter` and `orient_spawns` choose it. `map_metrics` fails the others.
   - Use them for upper walkways, flank shortcuts and getting back up after a drop. Keep 128uu or more free around arrival spots. The walk model counts both, so levels reached only by kickers or portals still connect.
 - **[community]** For a nicer look, use **"fake stairs"** (as on Duku's sides): visible steps with an invisible ramp over them, so movement is as smooth as a ramp. `add_stairs` does this by default (`fake_ramp=True`). It adds an invisible semisolid wedge through the step edges, `PolyFlags=33` (Invisible + Semisolid), exactly as Duku does, over **solid add steps** (also as on Duku). Duku's are 27°, which is steps 16 high by 32 deep.
   - **[community]** (CTF-Slumgate) **The ramp must really be there.** A semisolid ramp over *semisolid* steps is dropped from the BSP: players walk the steps (step-up view jitter) and top steps can turn into holes. `add_stairs` builds solid steps under the ramp; don't change them to semisolid. After the build, `build_map` traces the built BSP and reports any ramp or step that isn't where the project puts it.
   - Prefer fake stairs over bare wedges for main-route height changes in base and indoor areas. Keep plain ramps for outdoor, cave or industrial looks, and steep narrow ramps for bonus routes.
   - The same rules apply: 30° or less, 256–448 wide, 256uu of landing at both ends.
+- **[community]** (Ten-map test) **Not stairs everywhere.** Mix `add_stairs(style='ramp')`, `add_tunnel` (Nuance: cut, vaulted or leaning walls, bends) and `add_planks` (Duku, Rankin: narrow boards to dodge up). Planks are only a shortcut, never the main way up.
 
 **Lighting**
 - **[community]** Generated maps come out too dark. **[data]** Pool maps have 6–58 lights per million uu² of walkable floor, median about 15. Motherlode had 1.3.
@@ -178,6 +197,8 @@ Rules are tagged by where they come from:
 - **[community]** **Team-coloured bases.** The blue base has slightly blue light and some blue textures, the red base the same in red; players see at a glance whose base they are in. **[data]** 16 of 18 pool maps do this in light or textures; 9 of 10 generated maps didn't.
   - Before `mirror_map`: `tint_base(0)`, `dress_room([flag room, rooms next to it], team=0)`, and `add_team_emblem` at the base entrances. `mirror_map` swaps lights, ambience and textures to blue.
   - Keep it slight (`saturation` 120–170) and let mid stay neutral.
+- **[community]** (Ten-map test) **Not the same red stripe on every wall.** Each map carries its team colour in another place: `new_map(accent='plinth' | 'pillars' | 'wainscot' | 'cornice' | 'bays' | 'banners' | 'lights' | 'belt')`. Left out, the tool picks one the last maps didn't use. Give the map its own `theme_textures` too; door frames use them.
+- **[community]** (Ten-map test) **Other props than last time.** Loose bricks, altars, sarcophagi and drums came back on every map. `add_prop` now has 24 more kinds and `add_wall_prop` hangs shields, chains, jar shelves, gauges or cables; the result says when a kind was on recent maps. `add_broken_bricks` puts no rubble below unless asked.
 - **[community]** **Hand-placed props, not generated ones.** Stacks don't always have two levels, and a top box doesn't sit exactly centred and square on the one below (Klondike's middle crates, Rune's bricks, CTF-November's boxes).
   - `add_stack(center, floor_z, count, size | sizes, max_offset, max_rotation, seed)` piles 1–5 boxes. Each rests fully on the one below, shifted and turned a little.
   - Vary the piles. Mix 1, 2 and 3 high, same-size boxes and big-under-small, and different seeds. A cluster is a few stacks and singles side by side.
@@ -194,6 +215,10 @@ Rules are tagged by where they come from:
   - Carve the vista area behind it separately, add its hazard pit or sky, and keep it unreachable.
 
 **Fluids** (community rules)
+- **[community]** **Fluids you see and hear but can't reach add a special touch**: lava or slime bubbling under a hatched floor or inside a wall, or a waterfall as in Rune's bases. Not on every map, only where the style allows; then 1–3 spots, and different ones from the last map.
+  - `add_grate_floor(liquid="lava" | "slime" | "water")`: under a mesh floor (Overflow has dripping water under one). `add_liquid_wall`: running down inside a wall behind bars. `add_fountain`: Rune's thin stream from a wall spout into a low basin; add `add_relief(design="skull")` above and a shallow `add_puddle` channel. It also works as the flag room's landmark.
+  - Lava and water suit temples and mines; slime suits industrial and tech maps. Keep lava's orange away from the blue flag.
+  - **[data]** 7 of 18 pool maps have looping fluid sounds: Command's slime (`aslime2`, on 56 lights), Anfractuous' bubbling lava, Rune's stream and drips. The tools and `add_hazard_pit` place the sound themselves. It is an ambient loop, not a splash, so it gives no one away.
 - **Water:** there are no splash sounds; the community decided this because splashes are sound cues. Water zones from the MCP are silent (`EntrySound`/`ExitSound`/`EntryActor`/`ExitActor` = None).
   - No main route ever requires going underwater. Walkable water is at most a below-knee puddle, as in Rune: `add_puddle` makes a recess of 24uu or less with a translucent panning water sheet and **no water zone** at all. That's what Rune does, and it guarantees no sounds and no swimming.
   - Deeper water is vista only.
@@ -243,9 +268,9 @@ feel narrow in InstaGib.
 
 1. Run `new_map("CTF-<Name>", gametype="ctf", default_texture=...)`. Pick a texture set first with `list_texture_packages` / `list_textures`.
 2. **Build only the red half** (for example x < 0), then mirror it. **[community]** The bases should resemble each other; they don't need to be exact mirror images. Build the red half with:
-   - the flag room, with 3–4+ entrances that arrive from different directions and heights;
+   - the flag room, with 3–4+ entrances that arrive from different directions and heights, with an exit table (side, width, height, form, where it leads), no two alike;
    - the base area, connecting into a shared midfield. Carve every space as its own `add_box` (`csg="subtract"`), `add_prism` or `add_corridor`, with its own ceiling height. **Never start with one subtract box covering the whole map**;
-   - `add_flag(team=0, ...)`;
+   - `add_flag(team=0, ...)`, then `add_flag_stage(...)` or another feature that makes this flag room distinct;
    - 9–10 red spawns: forward, outside the flag room, out of the flag's line of sight, and spread across 3 or more areas;
    - lights, and zones with portals: name the zones for stats ("Red Flag Room", "Red Base", "Mid") and seal each zone with portals (`add_corridor(portal=True)` or `add_zone_portal`).
    - last, the look: `dress_room` per room, ribs, pipes and landmarks, then `tint_base(0)` (see "Visual variety and shape").
@@ -289,6 +314,13 @@ feel narrow in InstaGib.
 | Cross-map sightlines | Offset corridors (don't line up doorways), add pillars or cover, add height changes on long axes. |
 | Too many stories / elevation far away | Merge levels; add ramps or kickers at several points around raised areas. |
 | Too few flag-room entrances | Add side and upper entrances; avoid a single chokepoint corridor. |
+| Long view from the flag stand | Offset or bend the way out, or `add_force_field` in the opening. |
+| Portal exit faces a wall or dead end | `orient_spawns()`; if it stays, move the exit. |
+| Rectangular rooms (lint) | `add_room(shape=...)`, bigger uneven `corners`. |
+| Maps look alike (`compare_maps`) | Another flag stand, accent, room shapes, prop kinds, exits and middle. |
+| Flag room on one level / looks generic | `add_flag_stage` (another shape and landmark than on the last map), a pit, or walkways round the room. |
+| Flag room with equal doors | Widen one exit to 600+, narrow a side door to 320, take one up or down a level, close one wall, send one through a side room. |
+| Portals confusing, too many, or leading far away | One per base, up to the level right above, 768+ apart; otherwise a lift or kicker. |
 | Size or flag distance out of range | Scale the midfield first; it's usually where the size comes from. |
 | One big hall | Split it into separate carved rooms with their own lower ceilings, joined by 384–640uu openings; delete the hall brush. |
 | Bases can see each other | Offset or turn the flag-room doors and base gates, add a solid central block or a level change, bend the mid lane. |

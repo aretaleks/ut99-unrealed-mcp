@@ -102,6 +102,38 @@ def evaluate(m: dict) -> list[dict]:
             "a door or corridor cut into a chamfered / rounded corner leaves a wall wedge that tapers to an edge - "
             "looks broken and snags players. Keep doors on straight wall spans, cut them square to the wall, or extend "
             "the carve over the whole corner")
+    fl = m.get("flag_room_other_level")
+    if fl:
+        add("flag rooms have more than one level", min(fl) >= 0.15, f"{[f'{v:.0%}' for v in fl]} of the floor seen from the flag is 32+ higher or lower",
+            ">= 15% (the eight most-played maps 19-76%; pool: 14 of 18)",
+            "one flat floor from wall to wall looks generic (CTF-Cenote). Give the flag room its own feature: add_flag_stage "
+            "(stepped pyramid, sunken court or terrace), a pit, or walkways round it, and a landmark nobody else on the map has")
+    pe = m.get("portal_exits")
+    if pe:
+        blind = [q for q in pe if q["view_ahead"] < 256 or q["progress"] is None or q["progress"] < 0.3]
+        add("portal exits look along a way out", not blind, f"{len(blind)} of {len(pe)} don't {[(q['id'], q['yaw'], q['view_ahead'], q['progress']) for q in blind]}",
+            "all: 256+ of view and a route to one of the flags ahead", "coming out of a portal in front of a wall or into a blind end costs the "
+            "player their speed and orientation (CTF-Bergfried): orient_spawns() turns portal exits too", fail=True)
+    fv = m.get("flag_view")
+    if fv:
+        add("no long view from the flag stand", max(fv) <= 2300,
+            f"{fv} free at eye height {[(q['from'], q['yaw']) for q in m.get('flag_view_list', []) if q['length'] > 2300]}", "<= 2300 (pool 1192-2696, median 1950)",
+            "players dislike being shot at on the flag from across the map (CTF-Sluice 3900): offset the doors, bend the route, or put "
+            "a force field in the door (add_force_field, as in Klondike)", fail=max(fv) > 2800)
+    xw = [v for v in m.get("flag_exit_width_ratio") or [] if v]
+    if xw:
+        add("flag-room exits differ in width", min(xw) >= 1.7,
+            f"widest / narrowest {min(xw)}: {[sorted(e['width'] for e in q) for q in m.get('flag_exit_list', [])]}",
+            ">= 1.7 (15 of 17 pool maps with several exits, median 2.6; CTF-Cenote and CTF-Voltaic 1.2)",
+            "a square room with equal doors feels generic (community). One wide opening (600+), ordinary ones and one narrow side door "
+            "(320), spread unevenly, each with its own shape")
+    xl = [v for v in m.get("flag_exit_levels") or [] if v]
+    if xl:
+        add("flag-room exits leave on different heights", min(xl) >= 2,
+            f"{[[(e['floor'], e['width']) for e in q] for q in m.get('flag_exit_list', [])]} (floor against the flag's, width)",
+            "2+ floor heights, 48+ apart (13 of 16 pool maps with several exits; Iztac and Anfractuous 3)",
+            "like doors on one floor play alike (community). Make each way out different: one down a wide stair, one up to a "
+            "balcony or by lift, a narrow side door into another room; vary width and length, and don't send all of them straight to mid")
     oe = m.get("one_end_platforms")
     if oe is not None:
         add("raised walkways climbable from both ends", oe == 0,

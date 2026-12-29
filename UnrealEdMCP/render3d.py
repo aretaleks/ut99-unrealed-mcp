@@ -497,7 +497,7 @@ def team_colours(unr: str | Path, game_dir: Path | None = None, radius: float = 
         for i in np.flatnonzero(np.linalg.norm(sc.centre - fl[t], axis=1) < radius):
             im = texture(game_dir, sc.pkg, int(sc.tex[i]))
             if im is not None:
-                if detail.colour_of(im[0]) == ("blue", "red")[t] and sc.flags[i] & PF_FAKEBACKDROP == 0:
+                if not detail.is_water(sc.pkg.path_of(int(sc.tex[i]))) and detail.colour_of(im[0]) == ("blue", "red")[t] and sc.flags[i] & PF_FAKEBACKDROP == 0:
                     wrong.setdefault(f"{sc.pkg.path_of(int(sc.tex[i]))} at the {('red', 'blue')[t]} flag", [round(v) for v in sc.centre[i]])
                 tot += im[0].reshape(-1, 3).mean(0) * sc.radius[i] ** 2
         tx.append(redness(tot))

@@ -32,6 +32,9 @@ They are **the maps as reviewed, problems included**. They're not examples of go
 | CTF-Cenote-v2 | A zone portal in the plane of a stair riser (portal check); jars in the running lane between two rooms (prop lint). The floor holes in the crypt corners only show in a build, so they are not in the expectations. *Liked:* much better than v1; the jars themselves. |
 | CTF-Voltaic | The same three-high box stack in every room, two of them in doorway lanes (prop lint); slow pads (216 uu/s), one crowded by a crate and one missing its target; the red half's deck carved away by the core room (kicker and carved-away lints); a red screen in the blue base. |
 | CTF-Voltaic-v2 | Two lifts per side to the same deck, flush and in the floor's texture; two pads side by side; a door 192 from a deck; a low wall closing the gap between the column and the room's wall (lints). The 45° wedge at the store room shows in the build report. |
+| CTF-Cataract | Same base recipe, stripe of team colour and rectangular rooms as its sister maps (`compare_maps`, rectangular-room lint). A column stands in the lane of a wide gate. |
+| CTF-Sluice | A 3,912 long view from the flag stand (flag-view check); drums and a tank in the crossing of two passages (prop lint). |
+| CTF-Bergfried | The portal's exit faces a wall, on a side without a way out (portal-exit check). |
 
 Two more generated maps, **CTF-Effluent** and **CTF-Skidrow**, are not in this set: they have no review of their own yet. With the maps above they were the "before" group when the look checks were calibrated (`research/look_pool.json`, GUIDE §9).
 

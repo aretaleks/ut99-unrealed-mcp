@@ -13,6 +13,8 @@ import math
 
 import numpy as np
 
+import stands
+
 from analysis import OPEN, Voxels
 from mapgen import MapDoc, poly_normal
 
@@ -686,6 +688,71 @@ def thin_walls(doc, vox, reach, rng, n: int = 300) -> dict:
     return {"thin_wall_hits_per_1000_rays": round(1000 * hits / (len(eyes) * len(dirs)), 2), "thin_wall_spots": spots}
 
 
+def _classes(v, size, share):
+    k = np.round(np.array(v) / size).astype(int)
+    u, n = np.unique(k, return_counts=True)
+    return int((n > share * len(k)).sum())
+
+
+def exit_levels(zs, gap: float = 48) -> int:
+    """How many floor heights (gap+ apart) a flag room's exits leave on."""
+    zs = sorted(zs)
+    return sum(1 for i, z in enumerate(zs) if i == 0 or z - zs[i - 1] >= gap)
+
+
+def flag_exits(dmap: dict, r: float, floor: float, ring: float = 800) -> list[list[int]]:
+    """Ways out of a flag room, `ring` of walking away from the flag: [x cell, y cell, floor against the flag's floor, width]."""
+    left = {c for c, d in dmap.items() if ring <= d * r < ring + 3 * r}
+    out = []
+    while left:
+        q = [left.pop()]
+        comp = []
+        while q:
+            x, y, z = c = q.pop()
+            comp.append(c)
+            for n in [(x + a, y + b, z + k) for a in (-1, 0, 1) for b in (-1, 0, 1) for k in (-1, 0, 1)]:
+                if n in left:
+                    left.discard(n)
+                    q.append(n)
+        if len(comp) >= 9:
+            A = np.array(comp, float)
+            out.append([int(A[:, 0].mean()), int(A[:, 1].mean()), round((A[:, 2].mean() - floor) * r), round(float(np.hypot(*(np.ptp(A[:, :2], 0) + 1))) * r)])
+    return out
+
+
+def flag_room_levels(solid, F, R: int = 1100, ST: int = 32) -> dict | None:
+    """What a player sees from the flag (research/flag_rooms.py). solid(points) -> bool array; F = FlagBase location (floor + 64).
+    other_level = share of the visible floor 32+ above or below the flag's own floor."""
+    F = np.array(F, float)
+    g = np.arange(-R, R + 1, ST) + 3.3
+    X, Y = np.meshgrid(g, g, indexing="ij")
+    keep = np.hypot(X, Y) <= R
+    XY = np.c_[X[keep], Y[keep]] + F[:2]
+    zs = np.arange(F[2] - 64 - 400, F[2] + 560, 16.0) + 4
+    P = np.concatenate([np.c_[XY, np.full(len(XY), z)] for z in zs])
+    S = solid(P).reshape(len(zs), len(XY))
+    floors = [(j, zs[i] - 12) for i in range(1, len(zs) - 5) for j in np.flatnonzero(S[i - 1] & ~S[i:i + 5].any(0))]
+    if not floors:
+        return None
+    Q = np.array([[*XY[j], z] for j, z in floors])
+    eye = np.array([F[0], F[1], F[2] + 10])
+    t = np.linspace(0.02, 0.98, 70)[None, :, None]
+    hit = np.zeros(len(Q), bool)
+    for h in (60, 30):  # a player there is seen
+        T = Q + [0, 0, h]
+        hit |= ~solid((eye * (1 - t) + T[:, None] * t).reshape(-1, 3)).reshape(len(Q), -1).any(1)
+    Q = Q[hit]
+    dz = Q[:, 2] - (F[2] - 64)
+    ij = np.unique(np.floor(Q[:, :2] / ST).astype(int), axis=0)
+    c = []
+    for q in Q[::3]:
+        k = np.flatnonzero(solid(np.c_[np.tile(q[:2], (60, 1)), q[2] + 80 + 16 * np.arange(60)]))
+        c.append(q[2] + 80 + 16 * k[0] if len(k) else 9999)
+    return {"floor": len(Q) * ST * ST, "other_level": round(float((np.abs(dz) >= 32).mean()), 2), "steps": _classes(dz, 32, 0.04),
+            "span": [round(float(v)) for v in np.percentile(dz, [3, 97])], "fill": round(len(ij) / float(np.prod(np.ptp(ij, axis=0) + 1)), 2),
+            "ceilings": _classes(c, 64, 0.08)}
+
+
 def knife_edges(doc, max_spots: int = 12) -> dict:
     """Knife edges left between carves: where the outlines of two subtract brushes with vertical walls (boxes,
     prisms from add_room / add_corridor, cylinders) cross, the solid outside both is a wedge. If it is sharper than
@@ -1018,6 +1085,12 @@ def _facing_score(f: dict, yaw: float) -> float:
     return s
 
 
+def portal_exits(doc: MapDoc) -> list:
+    """Teleporters somebody comes out of."""
+    urls = {e.params.get("url") for e in doc.elements if e.kind == "teleporter"} - {None, ""}
+    return [e for e in doc.elements if e.kind == "teleporter" and e.params.get("tag") in urls]
+
+
 def best_spawn_yaws(doc: MapDoc, ids=None, step: int = 15, res: float = 32) -> list[dict]:
     """For each PlayerStart (or those in ids): the facing that looks along an attacking path with a long free view
     (pool convention: 73% of spawns look down a path toward the enemy, none of the liked maps' spawns face a wall
@@ -1041,7 +1114,7 @@ def best_spawn_yaws(doc: MapDoc, ids=None, step: int = 15, res: float = 32) -> l
         if c is None:
             raise ValueError(f"flag {t} not on standable floor")
         dists[t], _ = W.dijkstra(c)
-    sp = [e for e in doc.elements if e.kind == "playerstart"]
+    sp = [e for e in doc.elements if e.kind == "playerstart"] + portal_exits(doc)
     out = []
     for e in sp:
         if ids is not None and e.id not in ids:
@@ -1054,7 +1127,11 @@ def best_spawn_yaws(doc: MapDoc, ids=None, step: int = 15, res: float = 32) -> l
 
         def facing(yaw):
             tmp = type(e)(e.id, e.kind, {**e.params, "yaw": yaw})
-            return spawn_facing(W, vox, tmp, cell, de, flags[1 - team], flags[team], [])
+            f = spawn_facing(W, vox, tmp, cell, de, flags[1 - team], flags[team], [])
+            if e.kind == "teleporter":  # attackers and defenders come out here: a route to either flag will do
+                g = spawn_facing(W, vox, tmp, cell, dists[team], flags[team], flags[1 - team], [])
+                f = max(f, g, key=lambda q: -9 if q["attack_progress"] is None else q["attack_progress"])
+            return f
 
         cur = facing(old_yaw)
         cur_s = _facing_score(cur, old_yaw)
@@ -1199,10 +1276,15 @@ def compute(doc: MapDoc, res: float = 32, seed: int = 0) -> dict:
     gaps = []
     for t in (0, 1):
         col = flags[t] - np.array([[0, 0, dz] for dz in range(0, 202, 2)], float)
-        st = _sp.state(col)
-        solid = np.flatnonzero(st != 1)
+        # just above and just below each height: the joint between two stacked carves (sunken court of add_flag_stage) isn't solid
+        st = np.maximum(_sp.state(col + [0, 0, 0.5]) == 1, _sp.state(col - [0, 0, 0.5]) == 1)
+        solid = np.flatnonzero(~st)
         gaps.append(int(solid[0] * 2) if len(solid) else None)
     out["flag_floor_gap"] = gaps
+    # CTF-Sluice: 3900 of free view from the flag stand, straight through the middle
+    fv = stands.flag_view(doc, lambda P: _sp.state(P) != 1, {t: flags[t] for t in (0, 1)})
+    out["flag_view"] = [fv[0][0], fv[1][0]]
+    out["flag_view_list"] = [{"length": v[0], "yaw": v[1], "from": v[2]} for v in fv.values()]
     out.update(platform_access(doc, W, vox, reach))
     out.update(spawn_groups(doc, vox))
     out.update(plain_blocks(doc))
@@ -1235,6 +1317,15 @@ def compute(doc: MapDoc, res: float = 32, seed: int = 0) -> dict:
                 comps += size >= 3
             cnt.append(comps)
         out["flag_entrances"][str(R)] = cnt
+    ex = [flag_exits(d, r, min(d, key=d.get)[2]) for d in (dist0, dist1)]
+    out["flag_exit_list"] = [[{"at": [round(float(v)) for v in vox.lo[:2] + (np.array(e[:2]) + 0.5) * r], "floor": e[2], "width": e[3]} for e in q] for q in ex]
+    out["flag_exit_levels"] = [exit_levels([e[2] for e in q]) if len(q) > 1 else None for q in ex]
+    out["flag_exit_width_ratio"] = [round(max(e[3] for e in q) / max(1, min(e[3] for e in q)), 2) if len(q) > 1 else None for q in ex]
+    if getattr(doc, "base", None) is None:
+        import texalign  # imports analysis; kept out of the module top like in knife_edges
+        sp0 = texalign.Space(doc)
+        lv = [flag_room_levels(lambda P: sp0.state(P) != 1, flags[t]) for t in (0, 1)]
+        out["flag_room_other_level"] = [v["other_level"] for v in lv if v]
     # elevation accessibility: walking distance from a spot to the nearest floor >=160uu higher or lower
     acc = []
     cl = list(reach)
@@ -1268,6 +1359,12 @@ def compute(doc: MapDoc, res: float = 32, seed: int = 0) -> dict:
         det.update(spawn_facing(W, vox, e, c, dist1 if team == 0 else dist0, flags[1 - team], flags[team],
                                 [x for x in sp if int(x.params.get("team", 0)) != team]))
         details.append(det)
+    ex = []
+    for e in portal_exits(doc):  # CTF-Bergfried: the exit looked into the end of a room without a way out
+        c = W.nearest(np.array(e.params["location"], float))
+        f = [spawn_facing(W, vox, e, c, q, flags[1], flags[0], []) for q in (dist0, dist1)]
+        ex.append({"id": e.id, "yaw": f[0]["yaw"], "view_ahead": f[0]["view_ahead"], "progress": max([q["attack_progress"] for q in f if q["attack_progress"] is not None], default=None)})
+    out["portal_exits"] = ex
     if own:
         out["spawn_to_own_flag"] = round(float(np.mean(own)))
         out["spawn_to_enemy_flag"] = round(float(np.mean(enemy)))

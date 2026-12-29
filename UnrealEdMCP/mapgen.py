@@ -225,6 +225,7 @@ class MapDoc:
         self.gametype = "ctf"
         self.theme = ""  # texture roles for the detail tools (detail.THEMES); "" = guessed from the textures
         self.theme_textures: dict[str, str] = {}  # per-role overrides
+        self.accent = ""  # where the bases carry their team colour (detail.ACCENTS); "" = belt, as before it could be chosen
         self.elements: list[Element] = []
         self.next_id = 1
 
@@ -240,6 +241,7 @@ class MapDoc:
                 "gametype": self.gametype,
                 "theme": self.theme,
                 "theme_textures": self.theme_textures,
+                "accent": self.accent,
                 "next_id": self.next_id,
                 "elements": [asdict(e) for e in self.elements],
             },
@@ -255,6 +257,7 @@ class MapDoc:
         m.gametype = d.get("gametype", "dm")
         m.theme = d.get("theme", "")
         m.theme_textures = d.get("theme_textures", {})
+        m.accent = d.get("accent", "")
         m.next_id = d["next_id"]
         m.elements = [Element(**e) for e in d["elements"]]
         return m
