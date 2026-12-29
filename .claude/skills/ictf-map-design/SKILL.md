@@ -335,7 +335,7 @@ feel narrow in InstaGib.
 | Look: walls flat, no bays and jogs | `shape_walls` with different patterns, `add_alcove`, uneven `corners`, `batter` / `corbel` / `cant`. |
 | Invisible solid (build problems) | A closed `nonsolid` brush near semisolid detail: make it semisolid, or an actor. |
 | Look: bases carry no team colour | `tint_base(team)`, `dress_room(team=…)`, `add_team_emblem`. |
-| Hole in the built BSP (build problems) | `build_map` first rebuilds the detail there last or first. If the hole stays, move or remove the brush the message names, or put its corners on a 4–8uu grid. |
+| Hole in the built BSP (build problems) | `build_map` first rebuilds the detail there last or first. If the hole stays, move or remove the brush the message names, or put its corners on a 4–8uu grid. A hand-made ramp must not end in a knife edge on the floor: give it an 8 high foot and sink it 16 (`add_stairs(style="ramp")` and `add_planks` do). |
 | Zone portal in the plane of a visible face (build problems) | `build_map` moves it when it can. Otherwise put the portal in the middle of the opening, away from steps and walls. |
 | Prop in the way (lint) | Move it to a corner no route crosses, or beside the door. |
 | Sky room too tall (lint) | Remove the old skybox brush and sky zone, then `add_skybox` again. |

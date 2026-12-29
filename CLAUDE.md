@@ -71,6 +71,8 @@ The user (an experienced iCTF player) plays generated maps and reports what's wr
   - texture vectors transform with the inverse transpose;
   - UE1 is left-handed (unmirrored when U × V points along the visible normal);
   - FlagBase stands at floor + 64;
+  - a sloped brush whose top ends in a knife edge exactly on the floor leaves holes in the BSP: 8 high foot, base sunk 16;
+  - a zone portal exactly on the end edge of a stair's ramp lets the two zones merge;
   - a zone portal in the plane of a visible face (stair riser) can make it black in the game; the polygon is still in the BSP, so BSP checks and `render3d` show it as fine;
   - a semisolid fake ramp over semisolid steps vanishes from the BSP: steps under it must be solid adds (Duku). To see what the engine really built, trace the BSP with `unrbsp.py`.
 - **Checking a fix visually:** `render3d.view` / the `render_view` tool draws a built map with textures (no shadows, meshes, movers or sky), good enough for missing polygons, alignment and the general look. For the rest, ask the user to look in-game or in UnrealEd at specific coordinates when a fix is visual (textures, missing polygons). The sky only renders in-game: UnrealEd's 3D view draws sky faces with their own texture, so ask which one a screenshot is from.

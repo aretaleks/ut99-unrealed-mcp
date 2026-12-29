@@ -71,12 +71,14 @@ def stand(d: MapDoc, room: "detail.Room", design: str, facing: str, h: float, T:
     def rect(u0, u1, v0, v1, zt=top):
         plate([(u0, v0), (u1, v0), (u1, v1), (u0, v1)], zt)
 
-    def ramp(low, high, za, zb):
-        out.append(ramp_solid(F, [(u, v * side) for u, v in low], [(u, v * side) for u, v in high], base, za, zb, floor, edge, g))
+    def ramp(low, high, za, zb):  # 8 high foot: a knife edge on the floor leaves holes in the BSP
+        out.append(ramp_solid(F, [(u, v * side) for u, v in low], [(u, v * side) for u, v in high], base, za + 8, zb, floor, edge, g))
 
     def pillar(u, v, r0, r1, tex=None):
         q = lambda r, zz: [(*F.xy(u + a * r, v * side + b * r), zz) for a, b in ((-1, -.45), (-.45, -1), (.45, -1), (1, -.45), (1, .45), (.45, 1), (-.45, 1), (-1, .45))]  # noqa: E731
-        out.append(solid(loft(q(r0, z - 16), q(r1, room.z1 + 16)), "add", tex or T["relief"], "FlagPillar"))
+        # straight shaft on a wider base: a taper turns every side by another angle and the texture steps at each corner
+        out.append(solid(loft(q(r0, z - 16), q(r0, top + 48)), "add", tex or T["relief"], "FlagPillar"))
+        out.append(solid(loft(q(r1, z), q(r1, room.z1 + 16)), "add", tex or T["relief"], "FlagPillar"))
     B, w2 = 16, W / 2 + 16  # into the walls: no face in a wall's plane
     need = {"walk": (832, 864), "ramp": (384 + run + 192, 832), "ledge": (352 + run + 256, 832), "pier": (896, 896), "ruin": (832, 768), "pillars": (896, 1200)}[design]
     if D < need[0] or W < need[1]:
@@ -110,7 +112,7 @@ def stand(d: MapDoc, room: "detail.Room", design: str, facing: str, h: float, T:
         p, a, c, vc = 352, g16(W * .27), 160, -g16(W * .13)
         plate([(-B, vc - a), (p - c, vc - a), (p, vc - a + c), (p, vc + a - c), (p - c, vc + a), (-B, vc + a)])
         k = g16(run / math.sqrt(2) + 8)
-        ramp([(p + k, vc + a - c + k), (p - c + k, vc + a + k)], [(p, vc + a - c), (p - c, vc + a)], z + 8, top)  # 8 high foot: a diagonal knife edge on the floor left a hole in the BSP
+        ramp([(p + k, vc + a - c + k), (p - c + k, vc + a + k)], [(p, vc + a - c), (p - c, vc + a)], z, top)
         pillar(p + 144, vc - 32, 56, 40)
         spot, lev = (144, vc), {"back wall behind the ledge": top, "everything else": z}
         if vc + a + k > W / 2 - 64:
@@ -127,7 +129,7 @@ def stand(d: MapDoc, room: "detail.Room", design: str, facing: str, h: float, T:
         for sg in (1, -1):
             ramp([(uf - w - 192, sg * (w + run)), (uf - w, sg * (w + run))], [(uf - w - 192, sg * w), (uf - w, sg * w)], z, top)
         scr = lambda v0, v1, u, hh: out.append(slab([F.xy(*q) for q in ((u, v0 * side), (u + 48, v0 * side), (u + 48, v1 * side), (u, v1 * side))], base, z + hh, "add", T["relief"], "FlagScreen"))  # noqa: E731
-        scr(-w - 48, sh - w - 16, uf + w + 128, h + 176)  # what faces the flag: the front walk is shifted beside it
+        scr(-w - 48, sh - w - 16, uf + w + 200, h + 176)  # what faces the flag: the front walk is shifted beside it
         spot, lev = (uf, 0), {"middle of the back wall, of both side walls and the shifted front walk": top, "corners": z}
     elif design == "ruin":
         uf = g16(D * .5)
@@ -234,7 +236,7 @@ def planks(foot, top, boards: int, width: float, texture: str) -> tuple[list, di
         e = []
         for s in (c - width / 2, c + width / 2):
             f = a[:2] + n * s - ax * j
-            z = a[2] - j * rise / run
+            z = a[2] + 8  # an 8 high foot: a knife edge on the floor leaves holes in the BSP
             t = b[:2] + n * s
             e.append([(*f, z), (*t, b[2]), (*t, b[2] - 14), (*f, z - 14)])
         out.append(solid(loft(e[0], e[1]), "semisolid", texture, "Planks", tex_scale=1.0))

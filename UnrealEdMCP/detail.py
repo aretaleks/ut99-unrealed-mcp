@@ -353,6 +353,25 @@ class Wall:
                         else {"texture": p["texture"]} for q in p["polys"]]
         return brush
 
+    def trim_face(self, brush: tuple, texture: str, u: float, z: float) -> tuple:
+        """One mapping from (u, z) for the front and the sides of a trim strip, so strips that meet show no seam or band step."""
+        p = brush[1]
+        c, o = p["location"], self.at(u, 0, z)
+        m = {"texture": texture, "origin": [o[i] - c[i] for i in range(3)], "pan": [0, 0]}
+        a, n, up = [-self.a[0], -self.a[1], 0.0], [self.n[0], self.n[1], 0.0], [0.0, 0.0, -1.0]
+        out, mid = [], np.mean([v for q in p["polys"] for v in q], axis=0)
+        for q in p["polys"]:
+            q = np.array(q, float)
+            k = np.cross(q[1] - q[0], q[2] - q[1])
+            k = k / np.linalg.norm(k)
+            k = k if k @ (q.mean(0) - mid) > 0 else -k  # outward
+            uu, vv = (a, n) if abs(k[2]) > .5 else (a, up) if abs(k @ np.array(n)) > .5 else (n, up)
+            if np.cross(uu, vv) @ k * (np.cross(a, up) @ np.array(n)) < 0:
+                uu = [-x for x in uu]  # not mirrored
+            out.append(m | {"u": uu, "v": vv})
+        p["polytex"] = out
+        return brush
+
 
 def _walls(o: list) -> list[Wall]:
     """Walls of a counter-clockwise outline (may be concave), with the mitre slopes of their corners."""
@@ -894,7 +913,7 @@ def emblem(w: Wall, u: float, z: float, size: float, T: dict, tex_size, team: in
     b = w.panel(sq(-h, h, -h, h), 0, 4, "semisolid", T["bracket"], "DetailEmblem")
     out = [w.lit_face(b, tex, *tex_size(tex), size, size, u, z, 4, flags=0)]
     for r in (sq(-h - f, -h, -h, h), sq(h, h + f, -h, h), sq(-h - f, h + f, h, h + f), sq(-h - f, h + f, -h - f, -h)):
-        out.append(w.panel(r, 0, 8, "semisolid", T["trim"], "DetailEmblem"))
+        out.append(w.trim_face(w.panel(r, 0, 8, "semisolid", T["trim"], "DetailEmblem"), T["trim"], u, z))
     return out + [light(w.at(u, 64, z), brightness, 12, 0, 0, team)]
 
 
@@ -1563,7 +1582,7 @@ def wall_light(w: Wall, u: float, z: float, style: str, T: dict, tex_size, brigh
             for r in ([(u - lw / 2 - f, z - lh / 2), (u - lw / 2, z - lh / 2), (u - lw / 2, z + lh / 2), (u - lw / 2 - f, z + lh / 2)],
                       [(u + lw / 2, z - lh / 2), (u + lw / 2 + f, z - lh / 2), (u + lw / 2 + f, z + lh / 2), (u + lw / 2, z + lh / 2)],
                       rect(lw + 2 * f, f, u, z + lh / 2 + f / 2), rect(lw + 2 * f, f, u, z - lh / 2 - f / 2)):
-                out.append(w.panel(r, 0, 4, "semisolid", T["bracket"], g))
+                out.append(w.trim_face(w.panel(r, 0, 4, "semisolid", T["bracket"], g), T["bracket"], u, z))
         else:
             b = w.panel(rect(lw, lh), 0, 8, "semisolid", T["bracket"], g)
             out.append(w.lit_face(b, tex, su, sv, lw, lh, u, z, 8))

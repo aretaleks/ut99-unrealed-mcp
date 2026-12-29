@@ -194,20 +194,40 @@ def portal_on_face(doc: MapDoc, e, sp=None) -> list | None:
     return P[hit].mean(0).round().astype(int).tolist() if hit.sum() >= 3 else None
 
 
+def portal_on_toe(doc: MapDoc, e) -> list | None:
+    """Middle of a stair ramp's end edge that lies in the portal's plane, or None. The zones on both sides run together there
+    (CTF-Ossuary, CTF-Parapet: portal at the foot of a stair, exactly where its invisible ramp begins)."""
+    loc, polys = doc.brush_polys(e)
+    V = np.array(polys[0].verts, float) + np.array(loc, float)
+    n = np.array(poly_normal([tuple(v) for v in V]))
+    lo, hi = V.min(0) - 1, V.max(0) + 1
+    for r in doc.elements:
+        if r.kind != "brush" or r.params.get("group") not in ("StairsFakeRamp", "Ramps"):
+            continue
+        rl, rp = doc.brush_polys(r)
+        W = np.array([v for q in rp for v in q.verts], float) + np.array(rl, float)
+        s = (W - V[0]) @ n
+        on = W[(np.abs(s) < 1) & (W >= lo).all(1) & (W <= hi).all(1)]
+        if len(on) >= 2 and (s.min() > -1 or s.max() < 1):
+            return on.mean(0).round().astype(int).tolist()
+    return None
+
+
 def clear_portals(doc: MapDoc) -> list[str]:
     """Move portals off visible faces before building (one or two grid steps, only if they still seal)."""
     out, sp, regions = [], texalign.Space(doc), None
     for e in [x for x in doc.elements if doc.is_portal(x)]:
-        at = portal_on_face(doc, e, sp)
+        at, toe = portal_on_face(doc, e, sp), portal_on_toe(doc, e)
+        at = at or toe
         if at is None:
             continue
         regions = regions if regions is not None else Voxels(doc).report()["regions"]
         old = json.dumps(e.params)
         for k in (1, -1, 2, -2):
             e.params = json.loads(old)
-            if all(nudge_portal(doc, e.id, 1 if k > 0 else -1) for _ in range(abs(k))) and portal_on_face(doc, e, sp) is None \
+            if all(nudge_portal(doc, e.id, 1 if k > 0 else -1) for _ in range(abs(k))) and portal_on_face(doc, e, sp) is None and portal_on_toe(doc, e) is None \
                     and _portal_ok(doc, e.id, regions):
-                out.append(f"portal #{e.id} moved {k * (doc.grid or 16):g}uu: it lay in the plane of a visible face at {at}")
+                out.append(f"portal #{e.id} moved {k * (doc.grid or 16):g}uu: it lay {"on the end edge of a stair ramp" if toe else "in the plane of a visible face"} at {at}")
                 break
         else:
             e.params = json.loads(old)

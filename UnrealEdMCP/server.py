@@ -964,8 +964,8 @@ def add_stairs(start: list[float], floor_z: float, direction: str = "+x", steps:
     if style == "ramp":
         ends = [[(start[0] + vx * v + q * px * width / 2, start[1] + vy * v + q * py * width / 2) for q in (1, -1)] for v in (lead, lead + steps * step_depth)]
         (lo_a, lo_b), (hi_a, hi_b) = ends
-        zb, zt = floor_z - 16, floor_z + steps * step_height  # 16 into the floor: a knife edge lying on it leaves holes in the BSP
-        items = [detail.solid(detail.loft([(*lo_a, zb), (*hi_a, zb), (*hi_a, zt), (*lo_a, floor_z)], [(*lo_b, zb), (*hi_b, zb), (*hi_b, zt), (*lo_b, floor_z)]),
+        zb, zt = floor_z - 16, floor_z + steps * step_height  # 16 into the floor and an 8 high foot: a knife edge on the floor leaves holes in the BSP
+        items = [detail.solid(detail.loft([(*lo_a, zb), (*hi_a, zb), (*hi_a, zt), (*lo_a, floor_z + 8)], [(*lo_b, zb), (*hi_b, zb), (*hi_b, zt), (*lo_b, floor_z + 8)]),
                               "add", wall_texture or texture, group or "Ramps", face_textures={"top": texture} if texture else {}, tex_scale=1.0, route="main")]
         els += _put(items)
         save()
@@ -2213,11 +2213,11 @@ def _pool_texture_ranges() -> dict:
 
 def _split_asset_textures(d, r: dict) -> dict:
     """Map texture-check items to project element ids (in place) and count the seams / corner steps / distortions
-    that lie entirely inside prefabs copied with add_asset. Those keep the source map's own alignment
+    that lie entirely inside one prop: generated ones (round rims a few uu deep) or prefabs copied with add_asset. Those keep the source map's own alignment
     (CTF-Slumgate: all 18 seams were inside DOM-Condemned's lamp, dumpster and grates), so the generated-geometry
     target of 0 seams / 0 steps excludes them. Needs uncapped lists (max_items large)."""
     order = [e.id for e in d.ordered_brushes()]
-    assets = {e.id for e in d.elements if "polytex" in e.params or str(e.params.get("group", "")).startswith("Asset_")}
+    assets = {e.id for e in d.elements if "polytex" in e.params or str(e.params.get("group", "")).startswith(("Asset_", "Prop_", "Wall_"))}
     for key in ("seam_list", "corner_step_list", "corner_pan_list", "distorted_list", "wall_base_list"):
         for it in r.get(key, []):  # T3D brush names -> project element ids
             names = it.get("brushes") or [it.get("brush")]
