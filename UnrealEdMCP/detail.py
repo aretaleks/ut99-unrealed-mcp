@@ -98,6 +98,8 @@ TEAM_PAIRS = [("SGTech1.Pillars.SG_pillarCROSSr", "SGTech1.Pillars.SG_pillarCROS
               ("CTF.Crypt.C-rst-128-R", "CTF.Crypt.C-rst-128-B"), ("CTF.Crypt.C-st-128-R", "CTF.Crypt.C-st-128-B"),
               ("CTF.Glass.Tglass_R", "CTF.Glass.Tglass_B"),
               ("Ancient.Base.A_bs3", "Ancient.Base.A_bs6"),  # plain red / blue stone
+              *((f"Coret_FX.Walls.A_Wal2{k}", f"Coret_FX.Walls.A_Wal1{k}") for k in ("", "a", "b", "crk", "d", "e", "f")),
+              ("Coret_FX.Walls.APanel2", "Coret_FX.Walls.APanel1"), ("Coret_FX.Walls.APanel_b", "Coret_FX.Walls.APanel_a"),
               ("UTtech2.Deco.ralScrn1", "UTtech2.Deco.ralScrn2")]
 _SWAP = {a.lower(): b for p in TEAM_PAIRS for a, b in (p, p[::-1])}
 # What a theme's roles become in a team's base (red version). emblem = wall panel with the team's symbol.
@@ -1300,9 +1302,18 @@ def cramped_mouths(d: MapDoc, need: float = 288) -> list[tuple]:
             free.append(16 * hit[0] if len(hit) else need)
         if inside and np.mean(np.array(free) < need) > 0.7:
             m = c.copy()
+            m[k] = edge + s * 8
+            if tunnel_goes_on(d, i, [*m, f + 40]):
+                continue
             m[k] = edge
             out.append((i, [round(float(v)) for v in (*m, f)], round(float(np.median(free)))))
     return out
+
+
+def tunnel_goes_on(d: MapDoc, i: int, p) -> bool:
+    """Does opening i, a piece of add_tunnel, run on into another piece of the same tunnel at p? Then what is ahead is a bend."""
+    t = d.get(i).params.get("tunnel")
+    return bool(t) and any(e.id != i and e.kind == "brush" and e.params.get("tunnel") == t and _in_brush(d, e.id, p[:2], p[2]) for e in d.elements)
 
 
 def _in_brush(d: MapDoc, i: int, xy, z: float) -> bool:

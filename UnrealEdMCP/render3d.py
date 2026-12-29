@@ -541,6 +541,8 @@ def team_colours(unr: str | Path, game_dir: Path | None = None, radius: float = 
         li.append(redness(q[:, 4:7].sum(0)) if len(q) else 0.0)
         tot = np.zeros(3)
         for i in np.flatnonzero(np.linalg.norm(sc.centre - fl[t], axis=1) < radius):
+            if ".sky" in sc.pkg.path_of(int(sc.tex[i])).lower() and sc.flags[i] & PF_UNLIT:
+                continue  # the sky room lies right above the flag
             im = texture(game_dir, sc.pkg, int(sc.tex[i]))
             if im is not None:
                 if not detail.is_water(sc.pkg.path_of(int(sc.tex[i]))) and detail.colour_of(im[0]) == ("blue", "red")[t] and sc.flags[i] & PF_FAKEBACKDROP == 0:

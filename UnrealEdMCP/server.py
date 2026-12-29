@@ -1129,6 +1129,8 @@ def add_hazard_pit(min_xy: list[float], max_xy: list[float], floor_z: float, dep
         surface_texture = detail.LIQUIDS[type][0]
     surf = floor_z - drop
     c, s = _box_minmax([min_xy[0], min_xy[1], surf - depth], [max_xy[0], max_xy[1], floor_z])
+    if deadly and not texture and detail.floor_texture(d, c[0], c[1], floor_z).lower() == (d.default_texture or "").lower():
+        texture = detail.theme_of(d, "")["trim"]  # walls in the floor's own texture hide the hole (CTF-Crucible)
     pit = d.add("brush", shape="box", csg="subtract", location=c, size=s, texture=texture, group="Pits")
     flags = PORTAL_FLAGS
     if surface_texture:
@@ -3266,11 +3268,11 @@ def add_flag_stand(room: int, design: str, facing: str, height: float = 112, sid
       'cradle'  eight-sided dish, sloping up from every side, curved claws leaning in over the flag (alien, caves, crypts)
       'prow'    pointed platform like a ship's bow, narrowing towards the attackers, a ramp along each flank
     room = id of the carve (832+ each way, 384+ high), facing = where the flag looks ('east' | 'north' | 'west' | 'south'), away from the back
-    wall; height 64-160 = the raised floor above the room's; side = -1 swaps left and right. Doors belong on the levels the result names.
+    wall; height 64-160 (pier: up to 192) = the raised floor above the room's; side = -1 swaps left and right. Doors belong on the levels the result names.
     Call it right after the room and BEFORE its doors, then keep doors off the ramps. Places the flag of `team` (or moves it there)."""
     d = doc()
-    if not 64 <= height <= 160:
-        raise ValueError("height is 64-160")
+    if not 64 <= height <= (192 if design == "pier" else 160):
+        raise ValueError("height is 64-160, up to 192 for a pier")
     r = detail.Room(d, room)
     if r.height - height < 224:
         raise ValueError(f"the room is only {r.height:.0f} high: 224 above the stand are needed")
@@ -3334,7 +3336,10 @@ def add_tunnel(points: list[list[float]], width: float = 320, height: float = 25
     if width < 192 or height < 160:
         raise ValueError("a tunnel is at least 192 wide and 160 high")
     faces = {k: v for k, v in (("bottom", floor_texture), ("top", ceiling_texture)) if v}
-    return _brief(_put(stands.tunnel(points, width, height, profile, texture or d.default_texture, faces, group)))
+    els = _put(stands.tunnel(points, width, height, profile, texture or d.default_texture, faces, group))
+    for e in els:
+        e.params["tunnel"] = els[0].id  # the lints must not read the next piece round a bend as a wall
+    return _brief(els)
 
 
 @mcp.tool()
@@ -3605,7 +3610,7 @@ def add_lift(min_xy: list[float], max_xy: list[float], floor_z: float, top_z: fl
     if not all(64 <= v <= 384 for v in s[:2]):
         raise ValueError("lift plates are 64-384uu per side")
     xs, ys = [c[0] + k * (s[0] / 2 - 2) for k in (-1, 0, 1)], [c[1] + k * (s[1] / 2 - 2) for k in (-1, 0, 1)]
-    zs = np.arange(floor_z + 16, (jump_to or top_z) + 100, 16)
+    zs = np.arange(floor_z + 18.5, (jump_to or top_z) + 100, 16)  # off the grid: a point in a brush's plane reads as closed
     sp = detail.Space(d)
     st = sp.state(np.array([(x, y, z) for x in xs for y in ys for z in zs]))
     if (st != 1).any():

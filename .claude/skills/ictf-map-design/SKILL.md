@@ -44,7 +44,7 @@ Rules are tagged by where they come from:
 - **[community]** (CTF-Voltaic-v2) **Leave routes open and wide.** Don't close a gap between a column and a wall with a low wall. Keep 320+ in front of every doorway and 320+ on each side of a free-standing pillar. If a room is under ~900 wide, leave the pillar out.
 - **[data]** (FragMath heatmaps, one match on each of the eight most-played maps) **The whole length of the map is fought over.** Flag rooms take 20–36% of the deaths and the middle third 21–45%. Every stretch between the flags needs routes and cover, not only the middle.
 - **[community]** (CTF-Voltaic-v2) **No sharp wedges.** Don't let a corridor meet a room next to a large chamfer: keep the door off the chamfer or make the chamfer smaller.
-  - Keep doors on the straight part of a wall (at least `corner_size` away from the corner).
+  - Keep doors on the straight part of a wall (at least `corner_size` + 16 away from the corner: a cut that ends exactly at the door leaves a texture step).
   - Cut them square to the wall.
   - Or extend the carve over the whole corner.
 
@@ -218,7 +218,7 @@ Rules are tagged by where they come from:
     - `dress_room(walls=[... "batter" | "corbel" | "cant"])`: leaning base, stepped or sloped wall top.
   - **[community]** **Tie the walls to the ceiling** (user: Overflow, Acrony, Cybrosis][, Grudge, BrokenLimits). `join_ceiling(ids, kind)` after `shape_walls`, before `dress_room`: `frames` (Overflow: pier, knee and beam across), `braces` (BrokenLimits, Acrony: slanted struts), `attic` (Grudge: the upper wall slopes in, with rafters), `jetty` (Grudge, Cybrosis][: the upper wall hangs forward on brackets).
     - **[data]** On played maps these pieces reach 72-256 into the room (median 160); on ten generated maps 24-72. 13%+ of the wall has one 96+ deep on 16 of 19 played maps, on one of ten generated ones.
-    - Another kind per big room, in the flag room and the middle first; leave some rooms without. `attic` and `jetty` cover whole walls, `frames` and `braces` only single spots. Fit the material: wood or plaster in castles, plates in tech.
+    - Another kind per big room, in the flag room and the middle first; leave some rooms without. `attic` and `jetty` cover whole walls, `frames` and `braces` only single spots. Fit the material: wood or plaster in castles, plates in tech. Give a jetty another texture than the wall below it: in the same one, the pattern steps at the room's corners.
   - **[community]** **Detail follows the map's style** (user). Industrial and tech: metal beams, pipes, electronics, vents, synthetic light. Temple and castle: torches, braziers, heavy blocks, carved stone, timber, stained glass. Set the theme in `new_map`; the tools then refuse what doesn't fit. `add_wall_panel` has the fitting panels for each style.
   - **[community]** (CTF-Cenote) **Give every area its own wall material**, so players know where they are: plaster, red brick, mossy rock, teal brick, sandstone. Three different bricks of the same yellow-grey don't count. Give stair tunnels the walls of the room they belong to (`add_stairs(wall_texture=...)`).
   - **[community]** (CTF-Cenote) **Tiny repeating, mesh-like textures are hard on the eyes.** Fine on trims and small landmarks, not on walls, columns and floors. **[data]** High-contrast textures that repeat every 128 px or less fill 0–23% of the view on the pool (median 2%); Cenote had 37%. Large surfaces: calm or 256 px textures. CTF-Anfractuous is the reference (`NaliCast.Wall.CasFLOR`, `NaliCast.Floor.nCob4`).
@@ -317,7 +317,7 @@ feel narrow in InstaGib.
    - 9–10 red spawns: forward, outside the flag room, out of the flag's line of sight, and spread across 3 or more areas;
    - lights, and zones with portals: name the zones for stats ("Red Flag Room", "Red Base", "Mid") and seal each zone with portals (`add_corridor(portal=True)` or `add_zone_portal`).
    - last, the look: `dress_room` per room, ribs, pipes and landmarks, then `tint_base(0)` (see "Visual variety and shape").
-3. Build the shared midfield centred on the mirror plane, and dress it too. Elements sitting on the plane aren't duplicated.
+3. Build the shared midfield centred on the mirror plane, and dress it too. Rooms there that the other half's tunnels lead into are shaped and dressed after `mirror_map`, or wall bays end up where those tunnels arrive. Elements sitting on the plane aren't duplicated.
 4. Run `mirror_map("mirror_x", center=[0,0,0])`. This swaps flags, spawn teams and Red/Blue zone names. Use `rotate180` if the layout should be point-symmetric.
    Then run `orient_spawns()`, so every spawn looks along an attacking path and none faces a wall.
    Mirror once. Pieces centred on the plane (mid rooms, kiosks, kickers, the mid zone) and copies that already exist are skipped. Add props with **text** (signs, scrolling panels) per side *after* mirroring, so they read correctly on both sides; text-free props (windows, barrels, lamps) can be mirrored with `mirror_map(ids=[...])`.

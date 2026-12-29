@@ -6,7 +6,7 @@ import numpy as np
 
 import detail
 import floors
-from detail import OPEN, Space
+from detail import OPEN, Space, tunnel_goes_on
 from mapgen import MapDoc
 
 COVER = ("Prop_", "Spire", "Stacks", "Mass")  # groups of free-standing pieces ('' = plain blocks count too)
@@ -82,7 +82,10 @@ def covered_openings(d: MapDoc, sp: Space | None = None) -> list[tuple]:
         shut = (~at(12) | ~at(48))[inside].mean()
         if .3 < shut < .95:  # shut all over is a niche
             m3 = np.zeros(3)
-            m3[k], m3[1 - k], m3[2] = edge, c[1 - k], f
+            m3[k], m3[1 - k], m3[2] = edge + s * 8, c[1 - k], f + 40
+            if tunnel_goes_on(d, i, m3):
+                continue
+            m3[k], m3[2] = edge, f
             out.append((i, round(float(shut), 2), m3.round().astype(int).tolist()))
     return out
 

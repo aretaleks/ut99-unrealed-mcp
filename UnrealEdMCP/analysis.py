@@ -158,13 +158,16 @@ class Voxels:
         for b in self.binfo:
             if b["sheet"] or b["csg"] == "nonsolid":
                 continue
-            sl, P = self._sub(b["lo"], b["hi"])
+            slab = b["csg"] == "add" and doc.get(b["id"]).params.get("group") == "Walkway"
+            sl, P = self._sub(b["lo"] - (0, 0, r / 2 if slab else 0), b["hi"])
             if P is None:
                 continue
             # the 45 degree joints of add_tunnel's pieces run exactly through cell centres and would read as walls
             p = doc.get(b["id"]).params
             joint = b["csg"] == "subtract" and p.get("shape") == "mesh" and not p.get("group")
             inside = inside_brush(b, P + (0.11, 0.23, 0.0) if joint else P)
+            if slab:  # 16 thick decks and ramps fall between the cell centres: every second column had no floor
+                inside |= inside_brush(b, P + (0.0, 0.0, r / 2))
             st[sl][inside] = {"subtract": OPEN, "add": SOLID, "semisolid": SEMI}[b["csg"]]
         self.state = st
         # portal barriers
