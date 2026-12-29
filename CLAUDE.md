@@ -24,6 +24,8 @@ Guidance for Claude Code sessions in this repository: an MCP server (`unrealed`)
   | `flair.py` | Detail geometry: entrance frames, stacked props |
   | `detail.py` | Room dressing (trims, ceilings, fixtures, pipes, ribs, reliefs, bridges), wall shapes (bays, niches, alcoves), style rules and team colours |
   | `stands.py` | Flag stands, room shapes, tunnels, planks, force fields |
+  | `walkways.py` | Ramps, slab walkways, and the checks on ramps |
+  | `faults.py` / `floors.py` | Blocked passages, covered openings, bare walls, hazard pits / jagged platform edges |
   | `propkit.py` | More floor and wall props |
   | `variety.py` | Compares maps with each other |
   | `skeleton.py` | How a map is put together: height profile, lanes, stacked floors; plans to choose from |
@@ -76,7 +78,7 @@ The user (an experienced iCTF player) plays generated maps and reports what's wr
   - texture vectors transform with the inverse transpose;
   - UE1 is left-handed (unmirrored when U × V points along the visible normal);
   - FlagBase stands at floor + 64;
-  - a sloped brush whose top ends in a knife edge exactly on the floor leaves holes in the BSP: 8 high foot, base sunk 16;
+  - a sloped brush whose top ends in a knife edge exactly on the floor leaves holes in the BSP: let the slope run on 16 below the floor (`walkways.ramp`), so there is no step either;
   - a zone portal exactly on the end edge of a stair's ramp lets the two zones merge;
   - a zone portal in the plane of a visible face (stair riser) can make it black in the game; the polygon is still in the BSP, so BSP checks and `render3d` show it as fine;
   - a semisolid fake ramp over semisolid steps vanishes from the BSP: steps under it must be solid adds (Duku). To see what the engine really built, trace the BSP with `unrbsp.py`.

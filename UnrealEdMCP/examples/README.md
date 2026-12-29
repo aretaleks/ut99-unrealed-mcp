@@ -38,6 +38,13 @@ They are **the maps as reviewed, problems included**. They're not examples of go
 | CTF-Broodship-v2 | Generic: boxed stairs in an alien ship, small box rooms that only join two others (small-room lint), a bland middle of bare cuboids, a bland flag stand. |
 | CTF-Longhaul-v2 | Feels a bit empty: needs geometry, not props (open-volume check). *Liked:* already more distinct than its sister maps. |
 | CTF-Mastaba-v2 | Flag stand a bit better, but more of the same again (no check: look and room shapes). |
+| CTF-Skyline, CTF-Stormrig, CTF-Whiteout | Ramps: a step at the foot, wedge blocks hanging in the air, feet too close to a wall (ramp checks). Stormrig also had a dead end behind the flag, fixed in the `pier` stand (no check). |
+| CTF-Foxkeep | Step before the ramp; a bridge's square corner past the octagon's edge (jagged-edge lint). |
+| CTF-Aerie | Bland walls in the middle (bare-wall lint); decks of different width overlapping (jagged-edge lint). |
+| CTF-Coolant | Slime pits too large, deep and dark (pit lint); a door half covered by a lower ceiling (covered-opening lint). |
+| CTF-Hullbreach | One blue, riveted texture family everywhere: hard on the eyes. The colour checks need a built map, so they are not in the expectations. |
+| CTF-Blockhouse | Flag stand too open (flag-stand check). |
+| CTF-Redgorge | A crate in the mouth of a tunnel, a spire over a stairwell (prop and passage lints). |
 
 Two more generated maps, **CTF-Effluent** and **CTF-Skidrow**, are not in this set: they have no review of their own yet. With the maps above they were the "before" group when the look checks were calibrated (`research/look_pool.json`, GUIDE §9).
 

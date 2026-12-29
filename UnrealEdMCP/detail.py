@@ -513,8 +513,44 @@ def wall_trim(d: MapDoc, room: Room, T: dict, parts: list[str], tex_size, wainsc
                 sec = [(u - 40, 0), (u + 40, 0), (u + 24, 16), (u - 24, 16)]  # 45 deg flanks: players slide past
                 out.append(along(solid(loft([w.at(a, s, z0) for a, s in sec], [w.at(a, s, z1) for a, s in sec]),
                                        "semisolid", T["pilaster"], "DetailPilaster"), (0, 0, 1), tex_size, 48))
+    if "buttresses" in parts:  # tall, long walls: piers that stand well out of the wall, wide at the foot (CTF-Aerie: big plain walls)
+        for w in room.walls:
+            if w.length < 384 or z1 - z0 < 256:
+                continue
+            n = max(1, round(w.length / max(spacing, 320)) - 1)
+            free = w.runs(sp, z0, z1, 72, 192)
+            for k in range(n):
+                u = round((w.length * (k + 1) / (n + 1)) / 8) * 8 - w.length / 2
+                if not any(a + 88 <= u <= b - 88 for a, b in free):
+                    continue
+                zt, foot = z1 if room.height <= 512 and not room.sky else z0 + round(min(z1 - z0 - 32, 448) / 16) * 16, 56
+                lo = [(u - 80, 0), (u + 80, 0), (u + 24, foot), (u - 24, foot)]  # flanks of 45 deg: players slide past
+                hi = [(u - 80, 0), (u + 80, 0), (u + 56, 24), (u - 56, 24)]
+                zm = z0 + round((zt - z0) * .55 / 16) * 16
+                # one solid per stretch: upright, then leaning back to the wall
+                top = [(u - 80, 0), (u + 80, 0), (u + 80 - 8, 8), (u - 80 + 8, 8)]
+                out.append(solid(loft([w.at(a, s, z0) for a, s in lo], [w.at(a, s, zm) for a, s in lo]), "semisolid", T["relief"], "DetailButtress"))
+                out.append(solid(loft([w.at(a, s, zm) for a, s in lo], [w.at(a, s, zt) for a, s in (hi if zt >= z1 else top)]), "semisolid", T["pilaster"], "DetailButtress"))
     if out:
         sp = _space_with(d, out)
+    if "panels" in parts:  # raised plates in a second material between the piers, bevelled all round
+        got = []
+        lo_, hi_ = z0 + wainscot_height + 48, min(z1 - 64, z0 + wainscot_height + 48 + 288)
+        if hi_ - lo_ >= 80:
+            for w in room.walls:
+                for a, b in w.runs(sp, lo_ - 8, hi_ + 8, 24, 176, floor=z0):
+                    L = b - a - 48
+                    n = max(1, round(L / 288))
+                    for i in range(n):
+                        u0, u1 = (round((a + 24 + L * (i + t) / n + s) / 8) * 8 for t, s in ((0, 12 * (i > 0)), (1, -12 * (i < n - 1))))
+                        if u1 - u0 < 96:
+                            continue
+                        P0 = [(u0, lo_), (u1, lo_), (u1, hi_), (u0, hi_)]
+                        P1 = [(u0 + 16, lo_ + 16), (u1 - 16, lo_ + 16), (u1 - 16, hi_ - 16), (u0 + 16, hi_ - 16)]
+                        got.append(solid(loft([w.at(u, 0, z) for u, z in P0], [w.at(u, 16, z) for u, z in P1]), "semisolid", T["recess"], "DetailPlate"))
+        out += got
+        if got:
+            sp = _space_with(d, out)
 
     def band(za, zb, depth, tex, group, bevel_top=False, bevel_bottom=False, scale=None, sec=None, own=False):
         h = zb - za
@@ -1183,7 +1219,7 @@ def doorways(d: MapDoc) -> list[tuple]:
 
 
 def prop_lanes(d: MapDoc) -> list[tuple]:
-    """Where cover is in the way: in front of openings, and where two passages run into each other (CTF-Sluice: drums and a tank stood
+    """Where cover is in the way: in front of openings (24 more to each side), and where two passages run into each other (CTF-Sluice: drums and a tank stood
     in such a corner, and the mouths there open only on half their width, so doorways() doesn't see them)."""
     P = []
     for e in d.elements:
@@ -1195,7 +1231,13 @@ def prop_lanes(d: MapDoc) -> list[tuple]:
         lo, hi = V.min(0), V.max(0)
         if min(hi[:2] - lo[:2]) <= 640 and hi[2] - lo[2] >= 96:
             P.append((e.id, lo, hi, p.get("room")))
-    out = doorways(d)
+    out = []
+    for i, a, b, f in doorways(d):  # CTF-Redgorge: a crate 5 beside the mouth's edge was still in the way: 24 more to each side
+        lo, hi = next(((q[1], q[2]) for q in P if q[0] == i), (a, b))
+        k = 1 if b[1] <= lo[1] + 1 or a[1] >= hi[1] - 1 else 0
+        a, b = a.copy(), b.copy()
+        a[1 - k], b[1 - k] = a[1 - k] - 24, b[1 - k] + 24
+        out.append((i, a, b, f))
     for n, (i, lo, hi, room) in enumerate(P):
         for _j, lo2, hi2, room2 in P[:n]:
             a, b = np.maximum(lo, lo2), np.minimum(hi, hi2)

@@ -13,7 +13,7 @@ Arguments: `$ARGUMENTS`. The first word is the map name (prefix `CTF-` if missin
 ## 1. Brief
 - **Style reference** ("like Klondike"): run `extract_layout("<reference map>")` and `layout_image("<reference map>")`. Take its scale, flag distance, number of levels, route count and symmetry as targets. Never copy the layout: the new map should *play* in that style, not *be* that map.
 - **Skeleton, before anything else:** run `skeleton_plan()` and take one that differs from your last maps (unless the brief names one). Write a height for every room, and say in the report which skeleton it is.
-- **Shape language, one line each before drawing:** ramps, stairs or a mix; the plan of every big room (not rectangles); the one or two `add_mass` kinds; the lift design and size; the shape of the middle and of the flag stand; the sky, or none. None of them as on your last maps. Alien or futuristic: study `DM-Deck16][` first (`layout_image`, `render_view(path=...)`).
+- **Shape language, one line each before drawing:** ramps, stairs or a mix (climbs to hollow decks and two-flight climbs: `add_walkway`); the plan of every big room (not rectangles); the one or two `add_mass` kinds; the lift design and size; the shape of the middle and of the flag stand; the sky, or none. None of them as on your last maps. Alien or futuristic: study `DM-Deck16][` first (`layout_image`, `render_view(path=...)`).
 - **Size:**
   - small: flag distance about 4,000uu (Duku-like);
   - medium: about 5,500uu (Klondike);

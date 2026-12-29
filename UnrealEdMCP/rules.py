@@ -136,6 +136,11 @@ def evaluate(m: dict) -> list[dict]:
             f"{fv} free at eye height {[(q['from'], q['yaw']) for q in m.get('flag_view_list', []) if q['length'] > 2300]}", "<= 2300 (pool 1192-2696, median 1950)",
             "players dislike being shot at on the flag from across the map (CTF-Sluice 3900): offset the doors, bend the route, or put "
             "a force field in the door (add_force_field, as in Klondike)", fail=max(fv) > 2800)
+    fo = m.get("flag_open")
+    if fo:
+        add("flag stand isn't wide open", max(fo) <= 0.8, f"{[f'{v:.0%}' for v in fo]} of the front of the stand is open for 900+",
+            "<= 80% (16 played maps 10-76%; Blockhouse 88% and Hullbreach 95% felt too open)",
+            "a wall or pillar in front of the flag, a bend behind the wide door, or two narrower openings beside each other instead of one")
     xw = [v for v in m.get("flag_exit_width_ratio") or [] if v]
     if xw:
         add("flag-room exits differ in width", min(xw) >= 1.7,
@@ -213,6 +218,11 @@ def evaluate(m: dict) -> list[dict]:
         add("ramps: gentle on main routes, landings before walls", not iss, iss[:8] if iss else "ok",
             "main ramps <= 30 deg & <= 512 wide; steep only on narrow bonus routes; >= 256uu landing before walls",
             "steep main ramps and ramps that end in a wall break movement flow", fail=len(iss) >= 4)
+    if m.get("ramp_shapes") is not None:
+        sh = m["ramp_shapes"]
+        add("ramps are slabs, flush with floor and platforms", not sh, sh[:8] if sh else "ok",
+            "no step at the foot, no wedge or block hanging in the air; a solid back only under an area that is solid all the way down",
+            "add_walkway (deck to deck, landings), add_stairs(style='ramp')", fail=any(not q.startswith("Step") for q in sh))
     v = m.get("base_to_base_los_pairs")
     if v is not None:
         add("no shooting from base to base", v == 0,
@@ -264,6 +274,13 @@ def look_checks(m: dict) -> list[dict]:
         add("textures are easy on the eyes", m["harsh"] <= 0.25, m["harsh"],
             "<= 0.25 of the view in high-contrast textures that repeat every 128 px or less (pool 0-0.23, median 0.02; CTF-Cenote, called hard on the eyes, 0.37)",
             "large surfaces in calm or 256 px textures; glyph, mesh and small-brick textures only on trims and landmarks")
+    if m.get("tones") is not None:
+        add("colours vary", m["tones"] >= 11, m["tones"],
+            ">= 11: spread of brightness and colour within and between views (16 played maps 12.3-39; CTF-Hullbreach, one blue all over, 9.4)",
+            "one contrasting material (warm metal, concrete, wood, stone) on a third of the surfaces, another light colour per area, darker floors than walls")
+        add("surfaces are calm", m["pattern"] <= 0.32, m["pattern"],
+            "<= 0.32 average pattern contrast in a view (16 played maps 0.13-0.31; Hullbreach 0.35)",
+            "plain 256 px textures on walls and floors; panels, grids and rivets only on trims")
     tc = m.get("team_colours")
     if tc and "enemy_colours" in tc:
         add("no enemy colours in a base", not tc["enemy_colours"], tc["enemy_colours"], "no clearly blue texture near the red flag or red one near the blue flag",

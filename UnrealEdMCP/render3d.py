@@ -422,6 +422,52 @@ def _spots(sc: Scene, n: int, seed: int = 0) -> list:
     return out
 
 
+def _lab(c):
+    c = np.asarray(c, float)
+    c = np.where(c > .04045, ((c + .055) / 1.055) ** 2.4, c / 12.92)
+    x = c @ np.array([[.4124, .2126, .0193], [.3576, .7152, .1192], [.1805, .0722, .9505]]) / [.9505, 1, 1.089]
+    f = np.where(x > .008856, np.cbrt(np.maximum(x, 0)), 7.787 * x + 16 / 116)
+    return np.stack([116 * f[..., 1] - 16, 500 * (f[..., 0] - f[..., 1]), 200 * (f[..., 1] - f[..., 2])], -1)
+
+
+def tones(sc: Scene, game_dir: Path, spots: int = 14) -> dict:
+    """How much brightness and lit colour change within a view and from view to view (tones), and how strongly patterned the surfaces
+    are (pattern). CTF-Hullbreach: everything blue and riveted, "too monotone, hard on the eyes"."""
+    mean, gr, T, G, li = {}, {}, [], [], sc.lights
+    if not len(li):
+        return {}
+    for j, eye in enumerate(_spots(sc, spots, 0)):
+        for a in (0, 120, 240):
+            zb, ids, _, _ = gbuffer(sc, Camera(eye, a + 37 * j, 8, 100, 60, 40), game_dir)
+            ok = ids >= 0
+            if ok.mean() < .5 or np.median(zb[ok]) < 96:
+                continue
+            k = ids[ok]
+            k = k[(sc.flags[k] & PF_FAKEBACKDROP) == 0]
+            if not len(k):
+                continue
+            n, c = np.unique(k, return_counts=True)
+            C, g = [], 0.0
+            for i, cc in zip(n, c):
+                t = int(sc.tex[i])
+                if t not in mean:
+                    im = texture(game_dir, sc.pkg, t)
+                    mean[t] = np.array([.3] * 3) if im is None else (im[0] / (255 if im[0].max() > 2 else 1)).reshape(-1, 3).mean(0)
+                    gr[t] = 0.0 if im is None else grain(im) / max(float(mean[t].mean()), .08)
+                w = np.clip(1 - np.linalg.norm(li[:, :3] - sc.centre[i], axis=1) / li[:, 3], 0, 1)
+                L = (w[:, None] * li[:, 4:7]).sum(0) + .05 * li[:, 4:7].max()
+                C.append(mean[t] * L / max(L.max(), 1e-6))
+                g += cc * gr[t]
+            C, w = _lab(np.clip(np.array(C), 0, 1)), c / c.sum()
+            mu = w @ C
+            T.append([*np.sqrt(w @ (C - mu) ** 2), mu[1], mu[2]])
+            G.append(g / c.sum())
+    if not T:
+        return {}
+    T = np.array(T)
+    return {"tones": round(float(T[:, 0].mean() + np.hypot(T[:, 1], T[:, 2]).mean() + np.hypot(*T[:, 3:].std(0))), 1), "pattern": round(float(np.mean(G)), 2)}
+
+
 def look(unr: str | Path, spots: int = 24, seed: int = 0, game_dir: Path | None = None) -> dict:
     """What players see, measured on small views (3 directions from each of `spots` places):
     textures per view, relief (how often neighbouring pixels lie on different surfaces), blank (share of the view
@@ -470,7 +516,7 @@ def look(unr: str | Path, spots: int = 24, seed: int = 0, game_dir: Path | None 
             "ceiling_flat": round(float(np.mean(ceil)), 2) if ceil else None,
             "ceiling_textures": round(float(np.mean(ctex)), 1) if ctex else None,
             "views_with_light_fixture": round(float(R[:, 3].mean()), 2),
-            "lights_with_fixture": round(float(lit), 2), "coloured_lights": round(float(tint), 2)}
+            "lights_with_fixture": round(float(lit), 2), "coloured_lights": round(float(tint), 2), **tones(sc, game_dir)}
 
 
 def team_colours(unr: str | Path, game_dir: Path | None = None, radius: float = 1000) -> dict | None:

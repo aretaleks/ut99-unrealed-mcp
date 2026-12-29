@@ -106,6 +106,8 @@ Rules are tagged by where they come from:
 **Layout structure** (from the review of the first generated map, CTF-Coldrush)
 - **[community]** Never build the map as one big open area with objects placed inside it. **Carve a network of distinct spaces into solid rock.** Each room has its own walls and ceiling, and rooms join through wide openings. "Open" means wide rooms and wide connections, not one hall.
   - **[data]** Real maps have a ceiling close above most of the play space: at most 57% of the floor has more than 640uu of headroom. A single 1024uu hall scores about 80%. `map_metrics` checks this as "rooms, not one big hall".
+- **[community]** (Redgorge) **Nothing stands in a passage or over a stairwell**: no crate in a tunnel mouth, no spire over the hole a stair comes up through. 256 stay free beside it. `add_prop` refuses it; `add_mass` warns.
+- **[community]** (Coolant) **An opening is no higher than the rooms on both sides.** A 256 high door onto a room 96 high looks half bricked up.
 - **[community]** No separate structures such as houses, huts or enterable buildings standing in the open, **especially near the flag rooms**. In a standoff the enemy flag carrier (EFC) hides inside them and returning the flag takes forever.
   - **[data]** Liked maps keep dead-end spots near the flags at 1–12%. Coldrush had 18.8%, with two houses beside each base. `map_metrics` checks this as "no hiding pockets near the flags".
 - Use these for cover and height inside a room instead: pillars (semisolid), low walls, ledges and platforms **attached to room walls**, ramps, raised walkways along walls, pits. Avoid closed boxes that players can walk into, and one-door side rooms.
@@ -115,13 +117,21 @@ Rules are tagged by where they come from:
   - What they do: Duku, Iztac and Overflow put the flag on a stage above a lower floor; Command and Anfractuous have walkways round a lower one; Acrony has a platform between two pillars under huge curved beams; Nuance99 a round opening to the sky.
   - Use `add_flag_stage`: a pyramid, a terrace against a wall or a sunken court, with markers and a skylight. Or build a pit, a gallery or an upper walkway by hand. Add one landmark that exists nowhere else on the map.
   - Don't use the same feature on every map. A different height alone isn't a feature: combine level, shape, light and landmark.
-- **[community]** (Ten-map test) **Vary the flag stand's design, not only its height.** A terrace up and a court down felt like the same stand. `add_flag_stand(room, design, facing)` builds six types: `walk` (Duku: raised walk round a lower floor), `ramp` (Nuance: the whole back half ramps up), `ledge` (Iztac, Anfractuous), `pier` (Talya: a cross of walks), `ruin` (Rune), `pillars` (Acrony). Call it right after the room and before its doors; it returns the floor height for each door. Never the same design as on the last maps.
+- **[community]** (Ten-map test) **Vary the flag stand's design, not only its height.** A terrace up and a court down felt like the same stand. `add_flag_stand(room, design, facing)` builds six types: `walk` (Duku: raised walk round a lower floor), `ramp` (Nuance: the whole back half ramps up), `ledge` (Iztac, Anfractuous), `pier` (Talya: raised back, a walk leading forward beside a screen), `ruin` (Rune), `pillars` (Acrony). Call it right after the room and before its doors; it returns the floor height for each door. Never the same design as on the last maps.
 - **[community]** (Ten-map test) **No long view from the flag stand.** Players dislike looking 3,900 down a lane from the flag (Sluice). Keep it under 2,300. **[data]** Pool: 1,192-2,696. Offset the door, bend the passage, or hang a force field in the opening (`add_force_field`, Klondike): players see it, and shots stop.
+- **[community]** (Blockhouse) **The flag stand isn't wide open.** No 600 wide door straight in front of the flag with nothing between: a wall or pillar in front, a bend behind the door, or two narrower openings. **[data]** Open for 900+ over 10-76% of the front on 16 played maps, Blockhouse 88%, Hullbreach 95%.
+- **[community]** (Stormrig) **No dead end behind the flag**: a walk that ends at the back wall is a trap. Raise the back all the way to the wall, or give it a way out.
 - **[community]** (Ten-map test) **Not every room is a rectangle.** At most half may be: `add_room(shape='L' | 'T' | 'cross' | 'octagon' | 'hexagon' | 'trapezoid' | 'apse' | 'round' | 'bent')`, or cut corners that take 6%+ of the floor.
 - **[community]** (Ten-map test) **Break the standard recipe.** Four exits (level, up, down, side), floors at -192 / 0 / +192, 320-wide stairs and a solid block in the middle on every map is "same but different". Change the number of exits and levels, let exits merge, leave some middles open. Before finishing, run `compare_maps` with your last maps.
 - A typical pool-like structure, per base: flag room → 2–3 base rooms or routes → midfield, which is 1–3 connected spaces rather than one arena. Total about 8–14 distinct spaces, with ceiling heights that vary per room.
 
 **Ramps and stairs** (from the review of CTF-Motherlode)
+- **[community]** (Review of the ten maps) **A ramp between two platforms is a slab**, exactly as thick as the platforms: flush with them on top and underneath, like a plank. Never a wedge or a block hanging in the air, never a block for a landing.
+  - **A massive back is right only where the raised area is solid all the way down and nothing is below it.** `add_stairs(style="ramp")` decides that itself.
+  - `add_walkway(points, width, thickness)` builds decks, ramps and landings as one slab: use it for every climb to a hollow deck and every climb in two flights. Give it the thickness of the decks it joins.
+  - **No step at the foot.** The slope runs into the floor. **[data]** The foot is flush on nearly every pool ramp.
+  - **Get onto a ramp straight, not from the side.** 256 free floor before the foot and beyond the top, no wall right beside the entrance, no trench. **[data]** Pool median 300-1000 in front. DM-Deck16][: slabs 12-16 thick in the air, 22-25 degrees.
+- **[community]** (Aerie, Foxkeep) **No jagged platform edges.** Decks that meet have the same width, or the narrower one runs into the middle of a straight edge. No square end on a diagonal edge with a corner hanging over: `add_walkway` and `add_bridge` push their ends in, and say when a corner still hangs out.
 - **[community]** Main passages never have steep ramps. Use `add_ramp(route="main")`, which allows at most 30° and should be 20–28°.
   - **[data]** In the pool, 20–30° is the bulk of the sloped floor on main routes: Acrony 77%, Duku 52%, Iztac 70%, Grudge 85%.
 - **[community]** Steep ramps (up to about 45°) are only for **bonus routes**: small dodgeable ramps or planks that reach a spot quickly, as in Duku. Use `add_ramp(route="bonus")`, keep them **narrow** (128–256; pool steep ramps are mostly 32–128), and never make them the only way up.
@@ -209,6 +219,8 @@ Rules are tagged by where they come from:
   - **[community]** **Detail follows the map's style** (user). Industrial and tech: metal beams, pipes, electronics, vents, synthetic light. Temple and castle: torches, braziers, heavy blocks, carved stone, timber, stained glass. Set the theme in `new_map`; the tools then refuse what doesn't fit. `add_wall_panel` has the fitting panels for each style.
   - **[community]** (CTF-Cenote) **Give every area its own wall material**, so players know where they are: plaster, red brick, mossy rock, teal brick, sandstone. Three different bricks of the same yellow-grey don't count. Give stair tunnels the walls of the room they belong to (`add_stairs(wall_texture=...)`).
   - **[community]** (CTF-Cenote) **Tiny repeating, mesh-like textures are hard on the eyes.** Fine on trims and small landmarks, not on walls, columns and floors. **[data]** High-contrast textures that repeat every 128 px or less fill 0–23% of the view on the pool (median 2%); Cenote had 37%. Large surfaces: calm or 256 px textures. CTF-Anfractuous is the reference (`NaliCast.Wall.CasFLOR`, `NaliCast.Floor.nCob4`).
+  - **[community]** (Hullbreach) **Not one colour all over.** Everything blue and riveted is monotone and tires the eyes. Put a contrasting material (warm metal, concrete, wood, stone) on about a third of the surfaces, light areas in different colours, and keep walls and floors calm: panels and rivets only on trims. The look checks measure it ("colours vary", "surfaces are calm").
+  - **[community]** (Aerie) **No long bare walls, least of all in the middle.** From 640 of flat wall on, something must stand out or go in: `dress_room(walls=['buttresses', 'panels', ...])`, `shape_walls`, `add_mass`, a balcony.
   - **[community]** (CTF-Cenote) **Team colour belongs on the walls too, not only in the light.** Pass `team=0` to `shape_walls` (coloured bay backs), `dress_room` (belt, emblems) and `add_wall_panel` in the base. Never use a red or blue picture that has no counterpart: it stays red in the blue base. `mirror_map` warns about those.
   - Pick 3–5 of these per map, to fit the theme:
     - `add_pipe` near ceilings, from wall to wall (Closer);
@@ -253,7 +265,8 @@ Rules are tagged by where they come from:
   - **They are always deadly, with no possibility of escape, but preferably not instant.** **[community]** Players prefer damage over time, as on Command. Vary it per map.
     - **[data]** Command's slime uses the class default of 40 damage per second, about 2.5 s to die from full health. Acrony's slime uses 300/s, about 0.3 s.
     - `add_hazard_pit` defaults to damage over time. Set `damage_per_sec` between 40 and 300 for variety. `instant_kill=True` is available but not the default.
-  - Lava and slime are **swimmable water zones** (`bWaterZone=True` in UT). You can swim in them but must never be able to get out. **[community]** On Command the ground is too high above the fluid, or a railing blocks the way. In `add_hazard_pit`, the drop to the fluid surface plus the railing height must be at least 128uu, for example `drop=192`, or `drop=128, railing=64`. The railing is a thin semisolid rim wall.
+  - Lava and slime are **swimmable water zones** (`bWaterZone=True` in UT). You can swim in them but must never be able to get out. **[community]** On Command the ground is too high above the fluid, or a railing blocks the way. In `add_hazard_pit`, the drop to the fluid surface plus the railing height must be at least 128uu, for example `drop=128` (the default), or `drop=64, railing=64`. The railing is a thin semisolid rim wall.
+  - **[community]** (Coolant) **Pits players can fall into are small, shallow and bright.** Open pieces up to about 256 x 448, the rest under hatched steel floor; the fluid 128 down, not 192; lights in its own colour inside. `add_hazard_pit` does all three (`cover="auto"`). Big lakes only as `vista=True`, out of reach.
   - Keep pit walls sheer, with no ledges inside.
   - **Fall-out kill areas** with no fluid (`type="kill"`) kill instantly, like Klondike's `VacuumZone`s "Outside" (space) and "Fan" (fan shafts).
   - **[data]** Klondike has no lava or slime, and none of its kill zones is on a route. Engine probes found that 133 of 135 walkable spots inside them are one-way falls below the walkways, with no way back to a flag.
@@ -355,6 +368,14 @@ feel narrow in InstaGib.
 | One big hall | Split it into separate carved rooms with their own lower ceilings, joined by 384–640uu openings; delete the hall brush. |
 | Bases can see each other | Offset or turn the flag-room doors and base gates, add a solid central block or a level change, bend the mid lane. |
 | Huge ramp | Split it into 128–192uu flights with 256uu landings that change direction, or replace it with `add_kicker` / `add_teleporter`. |
+| Step at a ramp / floating wedge / massive ramp / block landing (lint) | Remove it and use `add_walkway` (deck to deck, landings) or `add_stairs(style="ramp")` (floor to deck or ledge). |
+| Jagged platform edges (lint) | Same width for decks that meet, or run the narrower one into the middle of a straight edge; extend it until both corners are inside. |
+| Passage blocked (lint) | Move the piece off the opening or stairwell. |
+| Covered opening (lint) | Lower the door to the lower room's ceiling, or raise that ceiling. |
+| Bare walls (lint) | `dress_room(walls=['buttresses', 'panels'])`, `shape_walls`, `add_mass`, a balcony. |
+| Hazard pit too large, deep or dark (lint) | Rebuild it with `add_hazard_pit` (covers, `drop=128`, lights). |
+| Flag stand wide open | A wall or pillar before the flag, a bend behind the door, two narrower openings. |
+| Colours don't vary / surfaces not calm | A contrasting material on a third of the surfaces, other light colours, plain 256 px textures on walls and floors. |
 | Ramp not reachable from below | Leave 256uu (main) or 128uu (bonus) of open floor in front of its low end, or turn it along the wall. |
 | Steep main ramp | Lengthen it to 30° or less (length ≥ 1.73 × height), or make it a narrow `route="bonus"` ramp next to a gentle main path. |
 | Ramp runs into a wall | Move or shorten it so 256uu of flat floor remains beyond the top and before the bottom, or turn it 90° along the wall. |
@@ -365,7 +386,7 @@ feel narrow in InstaGib.
 | Look: walls flat, no bays and jogs | `shape_walls` with different patterns, `add_alcove`, uneven `corners`, `batter` / `corbel` / `cant`. |
 | Invisible solid (build problems) | A closed `nonsolid` brush near semisolid detail: make it semisolid, or an actor. |
 | Look: bases carry no team colour | `tint_base(team)`, `dress_room(team=…)`, `add_team_emblem`. |
-| Hole in the built BSP (build problems) | `build_map` first rebuilds the detail there last or first. If the hole stays, move or remove the brush the message names, or put its corners on a 4–8uu grid. A hand-made ramp must not end in a knife edge on the floor: give it an 8 high foot and sink it 16 (`add_stairs(style="ramp")` and `add_planks` do). |
+| Hole in the built BSP (build problems) | `build_map` first rebuilds the detail there last or first. If the hole stays, move or remove the brush the message names, or put its corners on a 4–8uu grid. A hand-made ramp must not end in a knife edge exactly on the floor: let the slope run on 16 below it (`add_stairs(style="ramp")`, `add_walkway` and `add_planks` do). |
 | Zone portal in the plane of a visible face (build problems) | `build_map` moves it when it can. Otherwise put the portal in the middle of the opening, away from steps and walls. |
 | Prop in the way (lint) | Move it to a corner no route crosses, or beside the door. |
 | Same sky as other maps (`compare_maps`) | `add_skybox` with another `design`, or no sky at all. |

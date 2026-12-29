@@ -27,7 +27,9 @@ import metrics as mmetrics  # noqa: E402
 import propkit
 import skeleton
 import stands
+import faults
 import variety
+import walkways
 import rules  # noqa: E402
 import texalign  # noqa: E402
 import texpkg  # noqa: E402
@@ -712,7 +714,7 @@ def add_prop(kind: str, center: list[float], floor_z: float, yaw: float = 0, see
     any of them: 'timber', 'minecart', 'ore', 'winch', 'crates', 'casks'.
     The result says which kinds the latest maps already have: take others. Altars, sarcophagi, rubble and drums have been on nearly every map.
     center = [x,y] on the floor. seed varies shape and arrangement, count the number of blocks / pieces. texture = main material,
-    accent = base, lid, bands. A prop in the running lane of a doorway (192 in front of it) is refused. Place props off the running line: corners, beside doors, against pillars; one landmark per room.
+    accent = base, lid, bands. A prop in the running lane of a doorway (192 in front of it and 24 to each side) or in a passage is refused. Place props off the running line: corners, beside doors, against pillars; one landmark per room.
     Add them before dress_room, so trims stop at them."""
     d = doc()
     T = detail.theme_of(d, theme)
@@ -733,6 +735,12 @@ def add_prop(kind: str, center: list[float], floor_z: float, yaw: float = 0, see
         P = V * 0.96 + np.array(e[1]["location"], float)
         if kind != "rubble" and not free(P):
             raise ValueError(f"no room for the {kind} there: it would stick into a wall, step or other cover")
+    trial = MapDoc()
+    trial.elements, trial.next_id, trial.default_texture = list(d.elements), d.next_id, d.default_texture
+    mine = {trial.add(k, **p).id for k, p in els if k == "brush"}
+    hit = faults.blocked_passages(trial, None, mine)
+    if hit:
+        raise ValueError(f"the {kind} would stand in opening #{hit[0][2]} and leave only {hit[0][3]} beside it")
     if not els:
         raise ValueError("no block fits: center must be the corner of the room, yaw must point into the room")
     note = ""
@@ -932,6 +940,8 @@ def add_ramp(min: list[float], max: list[float], rises_toward: str = "+x", csg: 
     if route == "main" and size[1] > 512:
         note = f" WARNING: main ramp is {size[1]:.0f}uu wide - oversized paths; 256-448 is typical."
     e = doc().add("brush", shape="wedge", csg=csg, location=c, size=size, yaw=yaw, texture=texture, group=group, route=route)
+    if csg != "subtract":
+        note += "".join(" WARNING: " + q for q in walkways.shape_faults(doc()) if f"#{e.id} " in q)
     return _added(e) + f" slope {slope:.1f} deg.{note}"
 
 
@@ -939,7 +949,7 @@ def add_ramp(min: list[float], max: list[float], rises_toward: str = "+x", csg: 
 def add_stairs(start: list[float], floor_z: float, direction: str = "+x", steps: int = 8, step_height: float = 16,
                step_depth: float = 32, width: float = 256, mode: str = "add", headroom: float = 256,
                texture: str = "", group: str = "", fake_ramp: bool = True, wall_texture: str = "",
-               ceiling_texture: str = "", style: str = "") -> str:
+               ceiling_texture: str = "", style: str = "", under: str = "auto") -> str:
     """Straight staircase (the default in ancient and industrial maps; tech and alien maps get a ramp, as on DM-Deck16][, unless style="stairs". A mix is fine), or with style='ramp' a plain ramp of the same size (texture = its surface): use ramps for some of the climbs
     on every map, not a stair each time (caves, industry, ruins; Duku, Nuance99). start = [x,y] centre of the bottom edge of the first step, going up toward
     direction ('+x','-x','+y','-y'). mode='add': solid steps placed inside an existing open space;
@@ -949,7 +959,9 @@ def add_stairs(start: list[float], floor_z: float, direction: str = "+x", steps:
     fake_ramp=True (default) adds "fake stairs" like Duku: an invisible semisolid ramp through the step edges, so
     players glide up smoothly while seeing stairs. Slope = atan(step_height/step_depth) must be <= 30 deg
     (16/32 = 27 deg, as on Duku). texture = the steps; a carved
-    tunnel's walls and ceiling take wall_texture / ceiling_texture (default: the map's default texture, not the steps'). Leave >= 256uu of free floor beyond the top and in front of the bottom."""
+    tunnel's walls and ceiling take wall_texture / ceiling_texture (default: the map's default texture, not the steps').
+    A ramp runs into the floor without a step. under='auto': solid only where the raised floor is itself solid all the way down, else a plank as thick as the
+    deck it joins ('plank' | 'solid' force it). Two flights with a landing, or a ramp between two platforms: add_walkway. Leave >= 256uu of free floor beyond the top and in front of the bottom."""
     d = doc()
     if step_height > 24:
         raise ValueError("step_height > 24 cannot be walked up in UT")
@@ -980,17 +992,24 @@ def add_stairs(start: list[float], floor_z: float, direction: str = "+x", steps:
     # the room the stairwell opens from (flights usually start at a doorway)
     lead = 16 if mode != "add" else 0
     style = style or ("ramp" if detail.map_style(d) in ("tech", "alien") else "stairs")  # DM-Deck16][: no stairs at all, ramps of 21-27 deg
-    if style not in ("stairs", "ramp"):
-        raise ValueError("style is 'stairs' or 'ramp'")
+    if style not in ("stairs", "ramp") or under not in ("auto", "plank", "solid"):
+        raise ValueError("style is 'stairs' or 'ramp', under is 'auto', 'plank' or 'solid'")
     if style == "ramp":
         ends = [[(start[0] + vx * v + q * px * width / 2, start[1] + vy * v + q * py * width / 2) for q in (1, -1)] for v in (lead, lead + steps * step_depth)]
-        (lo_a, lo_b), (hi_a, hi_b) = ends
-        zb, zt = floor_z - 16, floor_z + steps * step_height  # 16 into the floor and an 8 high foot: a knife edge on the floor leaves holes in the BSP
-        items = [detail.solid(detail.loft([(*lo_a, zb), (*hi_a, zb), (*hi_a, zt), (*lo_a, floor_z + 8)], [(*lo_b, zb), (*hi_b, zb), (*hi_b, zt), (*lo_b, floor_z + 8)]),
-                              "add", wall_texture or texture, group or "Ramps", face_textures={"top": texture} if texture else {}, tex_scale=1.0, route="main")]
-        els += _put(items)
+        zt = floor_z + steps * step_height
+        f = walkways.fit(detail.Space(d), *ends, floor_z, zt)
+        if under == "solid" and f["hollow"]:
+            raise ValueError("under='solid' only where the raised floor is solid all the way down: there is open space under it. Use a plank")
+        if under != "auto":
+            f["thick"] = None if under == "solid" else f["thick"] or walkways.PLANK
+        els += _put([walkways.ramp(*ends, floor_z, zt, texture, wall_texture or texture, group or "Ramps", thick=f["thick"], foot=f["foot"], bury=f["bury"], route="main")])
+        r = next((q for q in walkways.ramps(d) if q["id"] == els[-1].id), None)
+        if r:
+            a, b = walkways.room_at(detail.Space(d), r)
+            f["notes"] += [f"WARNING: only {v:.0f} free {w} (256 wanted): players bump into it. Turn or move the ramp" for v, w in ((a, "in front of the foot"), (b, "beyond the top")) if v < 192]
         save()
-        return f"Added ramp #{els[-1].id} ({slope:.0f} deg); top at z={floor_z + steps * step_height}"
+        kind = f"{f['thick']:.0f} thick plank" if f["thick"] else "solid"
+        return f"Added ramp #{els[-1].id} ({slope:.0f} deg, {kind}); top at z={zt}" + "".join("; " + n for n in f["notes"])
     for i in range(int(steps)):
         a = (start[0] + vx * (lead + i * step_depth), start[1] + vy * (lead + i * step_depth))
         b = (start[0] + vx * (lead + (i + 1) * step_depth), start[1] + vy * (lead + (i + 1) * step_depth))
@@ -1022,6 +1041,40 @@ def add_stairs(start: list[float], floor_z: float, direction: str = "+x", steps:
 
 
 @mcp.tool()
+def add_walkway(points: list[list[float]], width: float = 256, thickness: float = 16, texture: str = "", edge_texture: str = "") -> str:
+    """Ramps and level decks as one slab of one thickness, open underneath (DM-Deck16][: 12-16 thick, 22-25 deg): the way to join platforms at
+    different heights, and to build a climb in two flights. points = [[x, y, z], ...], z = walking height; two points of different height make a ramp, equal
+    heights a deck. Bends are mitred; the pieces beside a bend must be level, so a turn needs a landing. Take the thickness of the platforms it
+    joins: the slab is then flush with them on top and underneath. A lower end on a floor runs into it without a step. A level end is pushed on until both
+    corners are inside the platform; it is refused if a corner would hang past the edge. Build the platforms first. 192-448 wide, ramps <= 30 deg and
+    <= 192 high per flight, landings 192+ long, 256 free before the foot and beyond the top, 128+ of clear height wherever players go under it."""
+    if not 128 <= width <= 512 or not 8 <= thickness <= 64:
+        raise ValueError("width is 128-512, thickness 8-64")
+    if len(points) < 2 or any(len(p) != 3 for p in points):
+        raise ValueError("points: at least two [x, y, z]")
+    d = doc()
+    P = [d.snapv(p) for p in points]
+    for a, b in zip(P, P[1:]):
+        if abs(b[2] - a[2]) > 192:
+            raise ValueError(f"one flight climbs {abs(b[2] - a[2]):.0f}: 192 at most, with a landing between flights")
+    sp = detail.Space(d)
+    T = detail.theme_of(d, "")
+    items, notes = walkways.walkway(sp, P, width, thickness, texture or T["deck"], edge_texture or T["trim"])
+    els = _put(items)
+    sp, mine = detail.Space(d), {e.id for e in els}
+    R = [r for r in walkways.ramps(d, sp) if r["id"] in mine]
+    for r, end in [(r, k) for r in R for k in (0, 1)]:
+        v = walkways.room_at(sp, r)[end]
+        if v < 192:
+            notes.append(f"WARNING: only {v:.0f} free {('in front of the foot', 'beyond the top')[end]} of #{r['id']} (256 wanted)")
+    for a, b in zip(P, P[1:]):
+        q = np.array([np.array(a) + (np.array(b) - a) * t for t in np.linspace(.08, .92, 12)])
+        if (sp.state(q + [0, 0, 60]) != 1).any() or (sp.state(q + [0, 0, 110]) != 1).any():
+            notes.append(f"WARNING: something solid stands over the piece {a} - {b}")
+    return _brief(els, "; ".join(notes))
+
+
+@mcp.tool()
 def add_zone_portal(center: list[float], width: float, height: float, normal: str = "x", yaw: float = 0) -> str:
     """Zone portal sheet (green in UnrealEd). normal: 'x' or 'y' = vertical sheet facing that axis (doorways),
     'z' = horizontal sheet (pit/liquid surfaces; width along X, height along Y). yaw rotates it around Z
@@ -1042,10 +1095,11 @@ def add_zone_portal(center: list[float], width: float, height: float, normal: st
 
 
 @mcp.tool()
-def add_hazard_pit(min_xy: list[float], max_xy: list[float], floor_z: float, depth: float = 128, type: str = "lava",
+def add_hazard_pit(min_xy: list[float], max_xy: list[float], floor_z: float, depth: float = 96, type: str = "lava",
                    name: str = "", texture: str = "", surface_texture: str = "", damage_per_sec: int | None = None,
                    instant_kill: bool = False, surface_pan: str = "v", drop: float | None = None,
-                   railing: float = 0, railing_texture: str = "", sound: bool = True) -> str:
+                   railing: float = 0, railing_texture: str = "", sound: bool = True,
+                   cover: str = "auto", vista: bool = False) -> str:
     """Hazard pit cut into the floor at floor_z (min_xy..max_xy): a sheer air drop of `drop` uu, then `depth` uu of
     fluid sealed by a zone portal at the fluid surface, with a hazard zone actor in the fluid.
     type: lava | slime | water | kill | normal.
@@ -1053,34 +1107,65 @@ def add_hazard_pit(min_xy: list[float], max_xy: list[float], floor_z: float, dep
     vistas - and there is no escape. Preferred: damage over time like Command (class default 40/s ~ 2.5 s to die);
     vary per map up to Acrony's 300/s (damage_per_sec). instant_kill=True (bKillZone) only if you want it.
     Lava/slime are swimmable water zones, so without instant kill the surface must sit well below the rim:
-    drop defaults to 192uu so players can't swim/jump out - or add a `railing` (height in uu, e.g. 64) around the
+    drop defaults to 128uu, enough that players can't swim/jump out, and shallow enough to see the glow - or add a `railing` (height in uu, e.g. 64) around the
     rim like Command: escape is blocked when drop + railing >= 128. type='kill' = fluid-less fall-out kill area
     (instant, like Klondike's 'Outside' vacuum zones). Water zones are silent and never on a route - use
     add_puddle for walkable water. surface_texture makes the portal a visible, panning (surface_pan) fluid surface.
+    Pits players can reach stay small and bright: cover='auto' lays hatched steel (flush with the floor, walkable) across lava and slime pits larger
+    than about 256 x 448, so no open piece is longer than 256; 'none' leaves it open. Lights in the fluid's colour go inside. vista=True: out of the
+    players' reach, any size, no cover.
     sound: lava and slime bubble (Command, Anfractuous); one emitter per ~768 of pit."""
     d = doc()
     deadly = type in ("lava", "slime")
     if drop is None:
-        drop = max(0, 192 - railing) if deadly and not instant_kill else 0
+        drop = max(0, 128 - railing) if deadly and not instant_kill else 0
     if deadly and not instant_kill and drop + railing < 128:
         raise ValueError("Without instant_kill, lava/slime are swimmable: the way out must be >= 128uu above the fluid "
-                         "surface (drop + railing >= 128), e.g. drop=192, or drop=64 with railing=64 (Command style).")
+                         "surface (drop + railing >= 128), e.g. drop=128, or drop=64 with railing=64 (Command style).")
+    if cover not in ("auto", "none"):
+        raise ValueError("cover is 'auto' or 'none'")
+    if deadly and not surface_texture:
+        surface_texture = detail.LIQUIDS[type][0]
     surf = floor_z - drop
     c, s = _box_minmax([min_xy[0], min_xy[1], surf - depth], [max_xy[0], max_xy[1], floor_z])
     pit = d.add("brush", shape="box", csg="subtract", location=c, size=s, texture=texture, group="Pits")
     flags = PORTAL_FLAGS
     if surface_texture:
-        flags = (PF_PORTAL | PF_TWOSIDED | PF_NOTSOLID | PF_TRANSLUCENT
+        flags = (PF_PORTAL | PF_TWOSIDED | PF_NOTSOLID | PF_TRANSLUCENT | (PF_UNLIT if deadly else 0)
                  | {"u": PF_AUTOUPAN, "v": PF_AUTOVPAN, "none": 0}[surface_pan])
     portal = d.add("brush", shape="sheet", csg="add", location=[c[0], c[1], d.snap(surf)], width=s[0], height=s[1],
                    axis="z", poly_flags=flags, texture=surface_texture, group="ZonePortals")
     zp = {"type": type, "name": name or f"{type.title()}Pit", "location": [c[0], c[1], surf - depth / 2],
           "pit_bounds": [[c[0] - s[0] / 2, c[1] - s[1] / 2], [c[0] + s[0] / 2, c[1] + s[1] / 2]],
-          "pit_top": floor_z, "pit_depth": depth + drop, "instant_kill": instant_kill}
+          "pit_top": floor_z, "pit_depth": depth + drop, "pit_drop": drop, "instant_kill": instant_kill}
+    if vista:
+        zp["vista"] = True
     if damage_per_sec is not None:
         zp["damage_per_sec"] = damage_per_sec
     z = d.add("zone", **zp)
-    els = [pit, portal, z]
+    els, note = [pit, portal, z], ""
+    if deadly:  # dark pits read as black holes (CTF-Coolant)
+        _, _, _, hue, sat = detail.LIQUIDS[type]
+        nx, ny = max(1, round(s[0] / 256)), max(1, round(s[1] / 256))
+        els += _put([detail.light((c[0] + s[0] * ((i + .5) / nx - .5), c[1] + s[1] * ((j + .5) / ny - .5), surf + min(48, max(16, drop / 2))), 210, 14, hue, sat)
+                     for i in range(nx) for j in range(ny)])
+        k = int(s[1] > s[0])  # covers lie across the longer side
+        if cover == "auto" and not vista and s[0] * s[1] > faults.PIT_OPEN and s[k] > 256:
+            T, g, L = detail.theme_of(d, ""), 160, s[k]
+            n = math.ceil((L - 256) / (256 + g))
+            open_ = round((L - n * g) / (n + 1) / 16) * 16
+            items = []
+            for i in range(n):
+                p0 = c[k] - L / 2 + (i + 1) * open_ + i * g
+                p1 = p0 + g
+                bx = lambda a, b, q0, q1, z0, z1, *t, **kw: detail.box([a, q0, z0] if k == 0 else [q0, a, z0], [b, q1, z1] if k == 0 else [q1, b, z1], "semisolid", *t, **kw)  # noqa: E731
+                q0, q1 = c[1 - k] - s[1 - k] / 2, c[1 - k] + s[1 - k] / 2
+                items += [bx(p0 + 16, p1 - 16, q0, q1, floor_z - 8, floor_z, T["grate"] if T["name"] != "ancient" else detail.BARS, "PitCover", poly_flags=mapgen.PF_MASKED | PF_TWOSIDED),
+                          bx(p0, p0 + 16, q0, q1, floor_z - 24, floor_z, T["trim"], "PitCover"), bx(p1 - 16, p1, q0, q1, floor_z - 24, floor_z, T["trim"], "PitCover")]
+            els += _put(items)
+            note = f"; {n} hatched steel cover(s) {g} wide, open pieces {open_:.0f} long"
+        elif not vista and s[0] * s[1] > faults.PIT_OPEN:
+            note = "; WARNING: a large open pit: cover='auto', or vista=True if nobody can reach it"
     if sound and deadly:
         nx, ny = max(1, round(s[0] / 768)), max(1, round(s[1] / 768))
         els += _put([detail.sound((c[0] + s[0] * ((i + .5) / nx - .5), c[1] + s[1] * ((j + .5) / ny - .5), surf + 16), detail.LIQUIDS[type][2])
@@ -1094,7 +1179,7 @@ def add_hazard_pit(min_xy: list[float], max_xy: list[float], floor_z: float, dep
             els.append(d.add("brush", shape="box", csg="semisolid", location=cc, size=ss, texture=railing_texture,
                              group="PitRailing"))
     dps = "instant kill" if instant_kill or type == "kill" else f"{damage_per_sec or 40} dmg/s"
-    return _added(*els) + f" ({dps}, fluid surface {drop:.0f}uu below the rim{f', {railing:.0f}uu railing' if railing else ''})"
+    return _added(*els) + f" ({dps}, fluid surface {drop:.0f}uu below the rim{f', {railing:.0f}uu railing' if railing else ''}){note}"
 
 
 # ---------------------------------------------------------------- actors
@@ -2581,6 +2666,7 @@ def _lint(d: MapDoc) -> list[str]:
                        ">= 16uu or extend the carve past it")
     except Exception:
         pass
+    out += walkways.shape_faults(d) + faults.lint(d)
     out += _props_in_doorways(d) + _kicker_lint(d) + _layout_lint(d) + detail.portal_faults(d)
     for i, g, at, share in detail.carved_away(d)[:6]:
         out.append(f"Solid #{i}{f' ({g})' if g else ''} at {at} is carved away ({share:.0%}): a carve later in the list removes it. "
@@ -2680,7 +2766,9 @@ def dress_room(ids: list[int], theme: str = "", walls: list[str] | None = None, 
     with a bevelled belt on top, Anvil), 'belt' (only the band), 'cornice'; walls that aren't vertical: 'batter' (leaning
     base, Iztac / Command; replaces plinth and belt), 'corbel' (courses stepping out under the ceiling) or 'cant' (sloped wall top
     like an attic or vault, Nuance99 / Acrony; both replace the cornice, rooms 320+ high). Trims follow the bays and alcoves of
-    shape_walls / add_alcove, so shape the walls first. Default: pilasters, plinth, belt, cornice.
+    shape_walls / add_alcove, so shape the walls first. 'buttresses': piers 56 out of the wall, for walls 384+ long and 256+ high; 'panels':
+    raised plates in a second material between them. Big walls (middle!) need one of these, shape_walls or a balcony: flat ones look bland (Aerie).
+    Default: pilasters (buttresses in rooms 384+ high and 768+ long), plinth, belt, cornice.
     ceiling: 'beams' | 'grid' | 'coffers' (recessed cells; needs rock above) | 'truss' (beams with diagonal braces,
     Acrony) | 'none'. Sky and low ceilings are left alone. fixtures: 'auto' (by theme) | 'recessed' | 'lamp' | 'strip' |
     'diamond' (light cut into the wall, Nuance99) | 'torch' (Iztac) | 'none'. team=0/1 tints the lights red / blue;
@@ -2689,7 +2777,7 @@ def dress_room(ids: list[int], theme: str = "", walls: list[str] | None = None, 
     d = doc()
     els, notes = [], []
     parts = ["pilasters", "plinth", "belt", "cornice"] if walls is None else list(walls)
-    bad = set(parts) - {"pilasters", "plinth", "wainscot", "belt", "cornice", "batter", "corbel", "cant"}
+    bad = set(parts) - {"buttresses", "panels", "pilasters", "plinth", "wainscot", "belt", "cornice", "batter", "corbel", "cant"}
     if bad:
         raise ValueError(f"unknown wall parts {sorted(bad)}")
     if ceiling not in (*detail.CEILINGS, "none"):
@@ -2700,6 +2788,9 @@ def dress_room(ids: list[int], theme: str = "", walls: list[str] | None = None, 
         parts.append(detail.ACCENT_PART[accent])
     rooms = [detail.Room(d, i) for i in ids]
     for room in rooms:
+        if walls is None:
+            x0, y0, x1, y1 = room.box()
+            parts = [("buttresses" if p in ("pilasters", "buttresses") and room.height >= 384 and max(x1 - x0, y1 - y0) >= 768 else "pilasters" if p == "buttresses" else p) for p in parts]
         T = detail.theme_of(d, theme, room.wall_texture, tm)
         fx = T["fixture"] if fixtures == "auto" else fixtures
         detail.fits(T, fx, *parts)
@@ -3141,7 +3232,7 @@ def add_flag_stand(room: int, design: str, facing: str, height: float = 112, sid
       'walk'    (Duku) flag at the back of a raised walk round three sides of a lower pit; ramps up at the front and one side
       'ramp'    (Nuance99) deep platform across the whole back, wide ramp falling away in front, one side climbs on to a higher ledge
       'ledge'   (Iztac, Anfractuous) cut-cornered ledge off centre, diagonal ramp down, a column in front
-      'pier'    (Talya) flag where raised walks cross, lower ground in the corners, a screen wall in front
+      'pier'    (after Talya) raised back, a walk leading forward from it beside a screen wall, lower ground in both front corners
       'ruin'    (Rune) flag on the hall floor between broken walls, raised terrace along one side
       'pillars' (Acrony) platform between two heavy leaning pillars, ramps off three sides
       'cradle'  eight-sided dish, sloping up from every side, curved claws leaning in over the flag (alien, caves, crypts)
@@ -3199,7 +3290,9 @@ def add_mass(kind: str, at: list[float], floor_z: float, top_z: float, yaw: floa
     items = mass.build(kind, at, floor_z, top_z, yaw, length, width, thickness, int(count), tex, trim_texture or T["trim"])
     for it in items:
         it[1]["design"] = kind
-    return _brief(_put(items))
+    els = _put(items)
+    hit = faults.blocked_passages(d, None, {e.id for e in els})
+    return _brief(els, "; ".join(f"WARNING: #{h[0]} stands in opening #{h[2]} at {h[4]}, {h[3]} left beside it: move it" for h in hit[:3]))
 
 
 @mcp.tool()
@@ -3394,7 +3487,8 @@ def add_bridge(start: list[float], end: list[float], z: float, width: float = 25
                struts: bool = True, theme: str = "") -> str:
     """Bridge / upper walkway with a readable structure (CTF-Acrony): deck, side girders, cross beams, diagonal struts to
     the walls it lands on. start / end = [x,y] on the walls (X or Y runs), z = walking height (32 deep below it: keep
-    >= 160 clear underneath). deck: 'plate' | 'grate' (see-through). edge: 'kerb' (12 high, can be dodged off) | 'rail'
+    >= 160 clear underneath). The ends are pushed on until both corners are inside
+    the platform or wall they meet. deck: 'plate' | 'grate' (see-through). edge: 'kerb' (12 high, can be dodged off) | 'rail'
     (48 high) | 'none'. Both ends must connect to floor at that height, or give it stairs / a lift / a kicker."""
     if deck not in ("plate", "grate") or edge not in ("kerb", "rail", "none"):
         raise ValueError("deck: plate | grate; edge: kerb | rail | none")
@@ -3406,14 +3500,27 @@ def add_bridge(start: list[float], end: list[float], z: float, width: float = 25
         detail.fits(T, "grate")
     a, b = [d.snap(v) for v in start[:2]], [d.snap(v) for v in end[:2]]
     sp = detail.Space(d)
+    a, b, note = _bridge_ends(d, sp, a, b, z, width)
     got = detail.bridge(a, b, z, width, T, _tex_size, deck, edge, struts, sp)
     line = np.array([[a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, 0] for t in np.linspace(.05, .95, 19)])
-    note = []
     if (sp.state(line + [0, 0, z + 60]) != 1).any():
         note.append("WARNING: something solid stands in the walkway")
     if (sp.state(line + [0, 0, z - 32 - 150]) != 1).mean() > .5 and (sp.state(line + [0, 0, z - 48]) == 1).all():
         note.append("WARNING: less than 150 clear underneath")
     return _brief(_put(got), "; ".join(note))
+
+
+def _bridge_ends(d: MapDoc, sp, a, b, z: float, width: float) -> tuple:
+    """Both ends run on until their corners lie inside what they meet; notes name an end that never does."""
+    out, notes = [], []
+    for p, q in ((a, b), (b, a)):
+        v = np.array(p, float) - q
+        v /= np.hypot(*v)
+        t = walkways.tuck(sp, p, v, width, z)
+        if t is None:
+            notes.append(f"WARNING: the end at {[round(c) for c in p]} meets no platform or wall across its whole width at z={z:.0f}: a corner hangs past the edge (Foxkeep, Aerie). Move or narrow it")
+        out.append([float(c) for c in np.array(p, float) + v * (t or 0)])
+    return out[0], out[1], notes
 
 
 LIFT_SOUNDS = {"tech": {"Opening": "DoorsMod.General.mlift7start", "Opened": "DoorsMod.General.mlift7end",
@@ -3540,7 +3647,7 @@ def _built_registry(add: str | None = None) -> set[str]:
 
 BATCHABLE = {
     f.__name__: f
-    for f in (add_box, add_corridor, add_cylinder, add_prism, add_ramp, add_stairs, add_zone_portal, add_hazard_pit,
+    for f in (add_box, add_corridor, add_cylinder, add_prism, add_ramp, add_stairs, add_walkway, add_zone_portal, add_hazard_pit,
               add_zone, add_light, add_player_start, add_flag, add_flag_stage, add_flag_stand, add_tunnel, add_planks, add_force_field, add_wall_prop, add_prop, remove_elements, move_elements, update_element,
               add_room, add_arc_corridor, add_window, add_puddle, add_liquid_wall, add_fountain, add_kicker, add_teleporter, add_door_frame,
               add_stack, dress_room, add_light_fixture, add_pipe, add_ribs, add_relief, add_broken_bricks,

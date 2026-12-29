@@ -7,6 +7,7 @@ import math
 import numpy as np
 
 import detail
+import walkways
 from detail import loft, slab, solid
 from mapgen import PF_NOTSOLID, PF_TRANSLUCENT, PF_TWOSIDED, PF_UNLIT, MapDoc
 
@@ -18,7 +19,7 @@ DESIGNS = {
     "walk": "Duku: the flag stands in the back of a raised walk that runs round three sides of a lower pit",
     "ramp": "Nuance99: a deep platform across the whole back, a wide ramp falling away in front, narrow side ramps going up to ledges",
     "ledge": "Iztac / Anfractuous: a cut-cornered ledge jutting from the back wall off centre, a diagonal ramp down, a column in front",
-    "pier": "Talya: the flag stands where two raised walks cross, lower ground in the corners, screens between",
+    "pier": "after Talya: a raised back half, a walk leading forward from it beside a screen, lower ground in both front corners",
     "ruin": "Rune: a hall split by broken walls in front of and behind the flag, a raised terrace along one side",
     "cradle": "own design: an eight-sided dish under curved claws",
     "prow": "own design: a ship's bow pointing at the attackers",
@@ -48,15 +49,6 @@ def g16(v: float) -> float:
     return round(v / 16) * 16
 
 
-def ramp_solid(F: Frame, low, high, base: float, z0: float, z1: float, tex: str, side: str, group: str, csg="add") -> tuple:
-    """Solid ramp between two edges given as [(u, v), (u, v)]: z0 along `low`, z1 along `high`, vertical sides down to base."""
-    a, b = [F.xy(*p) for p in low], [F.xy(*p) for p in high]
-    ends = []
-    for k in (0, 1):
-        ends.append([(*a[k], base), (*b[k], base), (*b[k], z1), (*a[k], z0)])
-    return solid(loft(ends[0], ends[1]), csg, side, group, face_textures={"top": tex}, tex_scale=1.0)
-
-
 def stand(d: MapDoc, room: "detail.Room", design: str, facing: str, h: float, T: dict, floor: str, edge: str, side: int = 1) -> tuple[list, tuple, dict]:
     """Items, flag spot (x, y, floor z) and the levels doors can use. side = 1 / -1 swaps left and right."""
     pts = np.array(room.outline, float)
@@ -73,8 +65,8 @@ def stand(d: MapDoc, room: "detail.Room", design: str, facing: str, h: float, T:
     def rect(u0, u1, v0, v1, zt=top):
         plate([(u0, v0), (u1, v0), (u1, v1), (u0, v1)], zt)
 
-    def ramp(low, high, za, zb):  # 8 high foot: a knife edge on the floor leaves holes in the BSP
-        out.append(ramp_solid(F, [(u, v * side) for u, v in low], [(u, v * side) for u, v in high], base, za + 8, zb, floor, edge, g))
+    def ramp(low, high, za, zb):
+        out.append(walkways.ramp([F.xy(u, v * side) for u, v in low], [F.xy(u, v * side) for u, v in high], za, zb, floor, edge, g, base=base, route="main"))
 
     def pillar(u, v, r0, r1, tex=None):
         q = lambda r, zz: [(*F.xy(u + a * r, v * side + b * r), zz) for a, b in ((-1, -.45), (-.45, -1), (.45, -1), (1, -.45), (1, .45), (.45, 1), (-.45, 1), (-1, .45))]  # noqa: E731
@@ -102,6 +94,8 @@ def stand(d: MapDoc, room: "detail.Room", design: str, facing: str, h: float, T:
         b, s, up = 384, 208, 96
         rect(-B, b, -w2, w2)
         ramp([(b + run, -W / 2 + s), (b + run, W / 2 - s)], [(b, -W / 2 + s), (b, W / 2 - s)], z, top)
+        # CTF-Blockhouse: nothing between the flag and a wide door. A wall on the platform's edge, players pass on both sides
+        out.append(slab([F.xy(*q) for q in ((b - 48, -112), (b, -96), (b, 96), (b - 48, 112))], base, top + 176, "add", T["relief"], "FlagScreen"))
         r2 = g16(up * RUN)
         for sg in (1, -1):
             v = sorted((sg * (W / 2 - s), sg * w2))
@@ -121,19 +115,15 @@ def stand(d: MapDoc, room: "detail.Room", design: str, facing: str, h: float, T:
         if vc + a + k > W / 2 - 64:
             raise ValueError("the diagonal ramp would end in the side wall: a wider room or a lower ledge")
     elif design == "pier":
-        w, uf, sh = 112, g16(D * .45), 192
-        rect(-B, uf + w, -w, w)
-        rect(uf - w, uf + w, -w2, -w)
-        rect(uf - w, uf + w, w, w2)
+        w, uf, sh = 112, 288, 192
+        rect(-B, uf + w, -w2, w2)  # raised right to the back wall: a walk behind the flag that ends at the wall is a dead end (CTF-Stormrig)
         rect(uf + w, D + B, sh - w, sh + w)
-        # a way up out of each of the four corners: nobody may get stuck down there
+        # a way up out of both corners: nobody may get stuck down there
         for a, b in ((-W / 2, -W / 2 + 208), (W / 2 - 208, W / 2)):
             ramp([(uf + w + run, a), (uf + w + run, b)], [(uf + w, a), (uf + w, b)], z, top)
-        for sg in (1, -1):
-            ramp([(uf - w - 192, sg * (w + run)), (uf - w, sg * (w + run))], [(uf - w - 192, sg * w), (uf - w, sg * w)], z, top)
         scr = lambda v0, v1, u, hh: out.append(slab([F.xy(*q) for q in ((u, v0 * side), (u + 48, v0 * side), (u + 48, v1 * side), (u, v1 * side))], base, z + hh, "add", T["relief"], "FlagScreen"))  # noqa: E731
         scr(-w - 48, sh - w - 16, uf + w + 200, h + 176)  # what faces the flag: the front walk is shifted beside it
-        spot, lev = (uf, 0), {"middle of the back wall, of both side walls and the shifted front walk": top, "corners": z}
+        spot, lev = (uf, 0), {"back wall, rear of both side walls and the shifted front walk": top, "front corners": z}
     elif design == "ruin":
         uf = g16(D * .5)
         t = 224
@@ -153,8 +143,7 @@ def stand(d: MapDoc, room: "detail.Room", design: str, facing: str, h: float, T:
         a, c = 160, g16(D / 2 - (64 if D > 2 * (160 + run) + 384 else 0))
         ring = lambda q, zz: [(*F.xy(c + q * math.cos(k), q * math.sin(k)), zz) for k in np.arange(8) * math.pi / 4 + math.pi / 8]  # noqa: E731
         k8 = 1 / math.cos(math.pi / 8)
-        r0, r1, r2 = ring((a + run) * k8, base), ring((a + run) * k8, z + 8), ring(a * k8, top)  # one solid: two stacked ones leave holes in the BSP
-        out.append(solid([r0, r2] + loft(r0, r1)[2:] + loft(r1, r2)[2:], "add", floor, g, tex_scale=1.0, route="main"))
+        out.append(solid(loft(ring((a + run * (1 + walkways.BURY / h)) * k8, z - walkways.BURY), ring(a * k8, top)), "add", floor, g, tex_scale=1.0, route="main"))
         import mass
         yaw = math.degrees(math.atan2(F.d[1], F.d[0]))
         out += mass.build("claws", F.xy(c, 0), z, min(room.z1 - 32, top + 288), yaw, 2 * (a + g16(run * .6)), 0, 56, 4, T["relief"], T["trim"])
@@ -257,10 +246,8 @@ def planks(foot, top, boards: int, width: float, texture: str) -> tuple[list, di
         e = []
         for s in (c - width / 2, c + width / 2):
             f = a[:2] + n * s - ax * j
-            z = a[2] + 8  # an 8 high foot: a knife edge on the floor leaves holes in the BSP
-            t = b[:2] + n * s
-            e.append([(*f, z), (*t, b[2]), (*t, b[2] - 14), (*f, z - 14)])
-        out.append(solid(loft(e[0], e[1]), "semisolid", texture, "Planks", tex_scale=1.0))
+            e.append((tuple(f), tuple(b[:2] + n * s)))
+        out.append(walkways.ramp([q[0] for q in e], [q[1] for q in e], a[2], b[2], texture, texture, "Planks", thick=14, csg="semisolid"))
     return out, {"slope": slope, "width": tot}
 
 
@@ -283,35 +270,8 @@ def section(profile: str, w: float, h: float) -> list[tuple[float, float]]:
 
 def tunnel(points, width: float, height: float, profile: str, texture: str, faces: dict, group: str) -> list[tuple]:
     """Carves between [x, y, floor z] points, mitred at the bends. A piece may slope only where the tunnel runs straight on."""
-    P = [np.array(p, float) for p in points]
     sec = section(profile, width, height)
-    ax = []
-    for a, b in zip(P, P[1:]):
-        L = float(np.hypot(*(b - a)[:2]))
-        if L < 64:
-            raise ValueError("tunnel pieces are 64+ long")
-        if abs(b[2] - a[2]) / L > .58:
-            raise ValueError("a tunnel slopes 30 deg at most")
-        ax.append((b - a)[:2] / L)
-    cuts = []
-    for i, p in enumerate(P):
-        if i in (0, len(P) - 1):
-            t = ax[0] if i == 0 else ax[-1]
-            cuts.append((np.array([-t[1], t[0]]), 1.0))
-            continue
-        turn = float(ax[i - 1] @ ax[i])
-        if turn < -.01:
-            raise ValueError("a tunnel bends 90 deg at most at one point")
-        if turn < .999 and abs(P[i][2] - P[i - 1][2]) + abs(P[i + 1][2] - P[i][2]) > 0.5:
-            raise ValueError(f"point {i}: the pieces beside a bend must be level; add a straight point first and slope there")
-        m = np.array([-ax[i - 1][1] - ax[i][1], ax[i - 1][0] + ax[i][0]])
-        m /= np.linalg.norm(m)
-        cuts.append((m, 1 / float(m @ np.array([-ax[i][1], ax[i][0]]))))
-    eat = [0.0] + [width / 2 * math.tan(math.acos(max(-1.0, min(1.0, float(ax[i - 1] @ ax[i])))) / 2) for i in range(1, len(P) - 1)] + [0.0]
-    for i, (a, b) in enumerate(zip(P, P[1:])):
-        if float(np.hypot(*(b - a)[:2])) < eat[i] + eat[i + 1] + 32:  # the inner side of the corner would turn inside out
-            raise ValueError(f"piece {i} is too short for the bends at its ends: at least {eat[i] + eat[i + 1] + 32:.0f} long at this width")
-    ring = [[(*(p[:2] + m * k * s), p[2] + zz) for s, zz in sec] for p, (m, k) in zip(P, cuts)]
+    ring = [[(*(p[:2] + m * k * s), p[2] + zz) for s, zz in sec] for p, m, k in walkways.rings(points, width)]
     return [solid(loft(a, b), "subtract", texture, group, face_textures=faces, tex_scale=1.0) for a, b in zip(ring, ring[1:])]
 
 
@@ -342,6 +302,21 @@ def fields(d: MapDoc) -> list[tuple]:
             half = [p["width"] / 2, p["width"] / 2, p["height"] / 2]
             half[k] = 16
             out.append((np.array(c) - half, np.array(c) + half))
+    return out
+
+
+def flag_open(solid_at, flags: dict, far: float = 900) -> dict:
+    """Share of the front of each flag stand (120 deg towards the other flag) that is open for more than `far` at eye or head height.
+    Played maps .10-.76; CTF-Blockhouse, called too open, .88 (research/review10.py)."""
+    out, R = {}, np.arange(32, far + 1, 16.0)
+    for t, f in flags.items():
+        f, g = np.array(f, float), np.array(flags[1 - t], float)
+        A = math.atan2(g[1] - f[1], g[0] - f[0]) + np.radians(np.arange(-60, 61, 3))
+        free = np.zeros(len(A), bool)
+        for h in (-16, 46):  # the flag's location is 64 above its floor
+            Q = np.stack([np.outer(np.cos(A), R) + f[0], np.outer(np.sin(A), R) + f[1], np.full((len(A), len(R)), f[2] + h)], -1)
+            free |= ~np.asarray(solid_at(Q.reshape(-1, 3))).reshape(len(A), -1).any(1)
+        out[t] = round(float(free.mean()), 2)
     return out
 
 

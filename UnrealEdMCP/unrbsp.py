@@ -298,8 +298,9 @@ def _visible_samples(doc, step: float) -> tuple:
     vis = np.zeros(len(C), bool)
     for k in range(0, len(C), 20000):
         c, n = C[k:k + 20000], N[k:k + 20000]
+        # .15 as well: the last unit of floor under the toe of a ramp that runs into it isn't visible
         behind = sp.state(c - n)  # a carve only has a face where rock is left behind it, not where a trim crosses its mouth
-        vis[k:k + 20000] = (sp.state(c + n) == 1) & np.where(cut[k:k + 20000], behind == 0, behind != 1)
+        vis[k:k + 20000] = (sp.state(c + n) == 1) & (sp.state(c + .15 * n) == 1) & np.where(cut[k:k + 20000], behind == 0, behind != 1)
     _samples.clear()
     _samples[key] = C[vis], N[vis], own[vis], np.array(bent)[vis]
     return _samples[key]

@@ -14,6 +14,7 @@ import math
 import numpy as np
 
 import stands
+import walkways
 
 from analysis import OPEN, Voxels
 from mapgen import MapDoc, poly_normal
@@ -408,10 +409,23 @@ def ramp_checks(doc) -> dict:
     from analysis import brush_info, classify
     ramps = [e for e in doc.elements if e.kind == "brush" and e.params.get("shape") == "wedge"
              and e.params.get("csg") in ("add", "semisolid")]
-    if not ramps:
+    sp = walkways.Space(doc)
+    built = walkways.ramps(doc, sp)  # plank and mesh ramps as well: add_stairs(style="ramp"), add_walkway, flag stands
+    if not ramps and not built:
         return {}
-    binfo = brush_info(doc)
-    issues = []
+    binfo = brush_info(doc) if ramps else None
+    issues, seen = [], {e.id for e in ramps}
+    for r in built:
+        if r["id"] in seen or r["group"] == "Planks":
+            continue
+        a, b = walkways.room_at(sp, r)
+        at = [round(v) for v in r["foot"]]
+        if a < 160:
+            issues.append(f"#{r['id']} at {at}: only {a:.0f} of floor in front of the ramp's foot (256 wanted): hard to get onto, easy to bump into the wall")
+        if b < 160:
+            issues.append(f"#{r['id']} at {at}: only {b:.0f} of floor beyond the ramp's top (256 wanted)")
+        if r["deg"] > 30.5 and r["route"] == "main":
+            issues.append(f"#{r['id']} at {at}: {r['deg']:.0f} deg on a main route (max 30)")
     for e in ramps:
         p = e.params
         L, Wd, H = p["size"]
@@ -449,7 +463,7 @@ def ramp_checks(doc) -> dict:
         if route == "main" and H > 192:
             issues.append(f"#{e.id} huge ramp: climbs {H:.0f}uu in one incline (pool: ~128 typical, 192 p90) - split into "
                           f"shorter flights with landings, or use a kicker/teleporter")
-    return {"ramp_issues": issues, "ramps_checked": len(ramps)}
+    return {"ramp_issues": issues, "ramps_checked": len(seen | {r["id"] for r in built}), "ramp_shapes": walkways.shape_faults(doc, sp, built)}
 
 
 def cl_sample(reach, rng, n):
@@ -1126,7 +1140,7 @@ def best_spawn_yaws(doc: MapDoc, ids=None, step: int = 15, res: float = 32) -> l
     k = np.array(keys)
     vox = Voxels(doc, res=res, max_cells=12_000_000, bounds=(k.min(0) - [3072, 3072, 2048], k.max(0) + [3072, 3072, 2048]),
                  components=False)
-    hz = [(e.params["pit_bounds"][0], e.params["pit_bounds"][1], e.params.get("pit_top", e.params["location"][2] + 64))
+    hz = [(e.params["pit_bounds"][0], e.params["pit_bounds"][1], e.params.get("pit_top", e.params["location"][2] + 64) - (24 if e.params.get("pit_drop") else 0))
           for e in doc.elements if e.kind == "zone" and e.params.get("pit_bounds")
           and e.params.get("type") in ("lava", "slime", "kill")]
     W = Walk(vox, hz)
@@ -1184,7 +1198,7 @@ def compute(doc: MapDoc, res: float = 32, seed: int = 0) -> dict:
         bounds = (k.min(0) - [3072, 3072, 2048], k.max(0) + [3072, 3072, 2048])
     vox = Voxels(doc, res=res, max_cells=12_000_000, bounds=bounds, components=False)
     r = vox.r
-    hz = [(e.params["pit_bounds"][0], e.params["pit_bounds"][1], e.params.get("pit_top", e.params["location"][2] + 64))
+    hz = [(e.params["pit_bounds"][0], e.params["pit_bounds"][1], e.params.get("pit_top", e.params["location"][2] + 64) - (24 if e.params.get("pit_drop") else 0))
           for e in doc.elements if e.kind == "zone" and e.params.get("pit_bounds")
           and (e.params.get("type") in ("lava", "slime", "kill")
                or (e.params.get("type") == "water" and e.params.get("pit_depth", 999) > 24))]
@@ -1314,6 +1328,8 @@ def compute(doc: MapDoc, res: float = 32, seed: int = 0) -> dict:
     # CTF-Sluice: 3900 of free view from the flag stand, straight through the middle
     fv = stands.flag_view(doc, lambda P: _sp.state(P) != 1, {t: flags[t] for t in (0, 1)})
     out["flag_view"] = [fv[0][0], fv[1][0]]
+    fo = stands.flag_open(lambda P: _sp.state(P) != 1, {t: flags[t] for t in (0, 1)})
+    out["flag_open"] = [fo[0], fo[1]]
     out["flag_view_list"] = [{"length": v[0], "yaw": v[1], "from": v[2]} for v in fv.values()]
     out.update(platform_access(doc, W, vox, reach))
     out.update(spawn_groups(doc, vox))
