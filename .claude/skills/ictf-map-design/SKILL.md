@@ -216,6 +216,9 @@ Rules are tagged by where they come from:
     - `add_alcove` for a half-octagon, round or box bay: a flag stand, window, kicker or stair foot. Mouth at least 1.5 × the depth.
     - `shape_walls(ids, pattern)` after doors, stairs and platforms, **before** `dress_room`: another pattern in every room, and leave some walls flat.
     - `dress_room(walls=[... "batter" | "corbel" | "cant"])`: leaning base, stepped or sloped wall top.
+  - **[community]** **Tie the walls to the ceiling** (user: Overflow, Acrony, Cybrosis][, Grudge, BrokenLimits). `join_ceiling(ids, kind)` after `shape_walls`, before `dress_room`: `frames` (Overflow: pier, knee and beam across), `braces` (BrokenLimits, Acrony: slanted struts), `attic` (Grudge: the upper wall slopes in, with rafters), `jetty` (Grudge, Cybrosis][: the upper wall hangs forward on brackets).
+    - **[data]** On played maps these pieces reach 72-256 into the room (median 160); on ten generated maps 24-72. 13%+ of the wall has one 96+ deep on 16 of 19 played maps, on one of ten generated ones.
+    - Another kind per big room, in the flag room and the middle first; leave some rooms without. `attic` and `jetty` cover whole walls, `frames` and `braces` only single spots. Fit the material: wood or plaster in castles, plates in tech.
   - **[community]** **Detail follows the map's style** (user). Industrial and tech: metal beams, pipes, electronics, vents, synthetic light. Temple and castle: torches, braziers, heavy blocks, carved stone, timber, stained glass. Set the theme in `new_map`; the tools then refuse what doesn't fit. `add_wall_panel` has the fitting panels for each style.
   - **[community]** (CTF-Cenote) **Give every area its own wall material**, so players know where they are: plaster, red brick, mossy rock, teal brick, sandstone. Three different bricks of the same yellow-grey don't count. Give stair tunnels the walls of the room they belong to (`add_stairs(wall_texture=...)`).
   - **[community]** (CTF-Cenote) **Tiny repeating, mesh-like textures are hard on the eyes.** Fine on trims and small landmarks, not on walls, columns and floors. **[data]** High-contrast textures that repeat every 128 px or less fill 0–23% of the view on the pool (median 2%); Cenote had 37%. Large surfaces: calm or 256 px textures. CTF-Anfractuous is the reference (`NaliCast.Wall.CasFLOR`, `NaliCast.Floor.nCob4`).
@@ -372,7 +375,8 @@ feel narrow in InstaGib.
 | Jagged platform edges (lint) | Same width for decks that meet, or run the narrower one into the middle of a straight edge; extend it until both corners are inside. |
 | Passage blocked (lint) | Move the piece off the opening or stairwell. |
 | Covered opening (lint) | Lower the door to the lower room's ceiling, or raise that ceiling. |
-| Bare walls (lint) | `dress_room(walls=['buttresses', 'panels'])`, `shape_walls`, `add_mass`, a balcony. |
+| Look: walls don't reach into the room at the top | `join_ceiling` in the big rooms, `attic` or `jetty` along at least some walls. |
+| Bare walls (lint) | `join_ceiling`, `dress_room(walls=['buttresses', 'panels'])`, `shape_walls`, `add_mass`, a balcony. |
 | Hazard pit too large, deep or dark (lint) | Rebuild it with `add_hazard_pit` (covers, `drop=128`, lights). |
 | Flag stand wide open | A wall or pillar before the flag, a bend behind the door, two narrower openings. |
 | Colours don't vary / surfaces not calm | A contrasting material on a third of the surfaces, other light colours, plain 256 px textures on walls and floors. |

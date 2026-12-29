@@ -37,6 +37,7 @@ Arguments: `$ARGUMENTS`. The first word is the map name (prefix `CTF-` if missin
   - sky: `add_skybox(design=...)`, another one than on the last maps, or none;
   - entrance frames in the map's style: `add_door_frame` (chamfer / round arch for ancient themes, square trim for tech);
   - room shapes, varied: uneven `corners`, `add_alcove`, then `shape_walls` (another pattern per room);
+  - walls tied to the ceiling in the big rooms: `join_ceiling`, another kind per room;
   - room dressing for every room, varied and in the map's own style: `dress_room`, plus 3–5 of the theme's details (pipes, ribs, grates, glass, reliefs, torches, broken bricks, low platforms);
   - verticality: `add_bridge` with `add_lift` or `add_kicker`;
   - team-coloured bases, always: `tint_base(0)` and `dress_room(team=0)` before mirroring;

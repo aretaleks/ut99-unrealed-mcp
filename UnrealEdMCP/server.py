@@ -29,6 +29,7 @@ import skeleton
 import stands
 import faults
 import variety
+import tops
 import walkways
 import rules  # noqa: E402
 import texalign  # noqa: E402
@@ -1651,7 +1652,7 @@ def batch(operations: list[dict]) -> str:
     add_hazard_pit, add_zone, add_light, add_player_start, add_flag, remove_elements, move_elements, update_element,
     add_room, add_arc_corridor, add_window, add_puddle, add_kicker, add_teleporter, add_door_frame, add_stack,
     dress_room, add_light_fixture, add_pipe, add_ribs, add_relief, add_broken_bricks, add_grate_floor, add_low_platform,
-    add_bridge, add_lift, tint_base, add_team_emblem, shape_walls, add_alcove,
+    add_bridge, add_lift, join_ceiling, tint_base, add_team_emblem, shape_walls, add_alcove,
     add_wall_panel.
     Stops at the first error and reports which operation failed (earlier ones are kept)."""
     out = []
@@ -2756,6 +2757,31 @@ def _team(team) -> int | None:
 
 
 @mcp.tool()
+def join_ceiling(ids: list[int], kind: str, reach: float = 0, drop: float = 0, spacing: float = 320, walls: list[int] | None = None,
+                 texture: str = "", beam_texture: str = "", theme: str = "") -> str:
+    """Big structure that ties the walls to the ceiling, the strongest cure for flat walls (Overflow, Acrony, BrokenLimits, Grudge, Cybrosis][).
+    On played maps it reaches 72-256 into the room, median 160; trims of 16-48 don't count. ids = carved rooms with a closed ceiling. kind:
+      'frames'  piers up the wall, a slanted knee and a beam across the ceiling to the other wall (Overflow): halls, flag rooms, the middle
+      'braces'  slanted struts from wall to ceiling, open behind (BrokenLimits, Acrony)
+      'attic'   the upper wall slopes in like a roof, second material, with rafters (Grudge): castles, docks, wood; also plated for tech
+      'jetty'   the upper wall hangs forward on brackets in a second material (Grudge's timber floors, Cybrosis][' panel band)
+    reach / drop = how far into the room and down the wall (0 = by room size; played maps: drop 64-416, median 160). walls = indices of single walls. texture = the big faces,
+    beam_texture = rafters and brackets. Vary it: another kind per big room, some rooms none. 'frames' and 'braces' are single pieces and cover little wall;
+    'attic' and 'jetty' run along it and are what lifts the look check "walls reach into the room at the top".
+    Order: after carves, doors, decks and shape_walls, BEFORE dress_room (which then ends its beams and trims at the pieces; with 'frames' use
+    dress_room(ceiling='none')). 176 stay free below every piece; places without that are left out."""
+    d = doc()
+    els, notes = [], []
+    for i in ids:
+        r = detail.Room(d, i)
+        T = detail.theme_of(d, theme, r.wall_texture)
+        got, n = tops.build(d, r, kind, T, reach, drop, spacing, walls, texture, beam_texture)
+        els += _put(got)
+        notes += n
+    return _brief(els, "; ".join(notes))
+
+
+@mcp.tool()
 def dress_room(ids: list[int], theme: str = "", walls: list[str] | None = None, ceiling: str = "beams",
                fixtures: str = "auto", spacing: float = 384, wainscot_height: float = 112, team: int | None = None,
                brightness: int = 150, light_hue: int = 32, light_saturation: int = 180) -> str:
@@ -2768,7 +2794,7 @@ def dress_room(ids: list[int], theme: str = "", walls: list[str] | None = None, 
     like an attic or vault, Nuance99 / Acrony; both replace the cornice, rooms 320+ high). Trims follow the bays and alcoves of
     shape_walls / add_alcove, so shape the walls first. 'buttresses': piers 56 out of the wall, for walls 384+ long and 256+ high; 'panels':
     raised plates in a second material between them. Big walls (middle!) need one of these, shape_walls or a balcony: flat ones look bland (Aerie).
-    Default: pilasters (buttresses in rooms 384+ high and 768+ long), plinth, belt, cornice.
+    Default: pilasters (buttresses in rooms 384+ high and 768+ long; neither after join_ceiling), plinth, belt, cornice.
     ceiling: 'beams' | 'grid' | 'coffers' (recessed cells; needs rock above) | 'truss' (beams with diagonal braces,
     Acrony) | 'none'. Sky and low ceilings are left alone. fixtures: 'auto' (by theme) | 'recessed' | 'lamp' | 'strip' |
     'diamond' (light cut into the wall, Nuance99) | 'torch' (Iztac) | 'none'. team=0/1 tints the lights red / blue;
@@ -2790,7 +2816,9 @@ def dress_room(ids: list[int], theme: str = "", walls: list[str] | None = None, 
     for room in rooms:
         if walls is None:
             x0, y0, x1, y1 = room.box()
-            parts = [("buttresses" if p in ("pilasters", "buttresses") and room.height >= 384 and max(x1 - x0, y1 - y0) >= 768 else "pilasters" if p == "buttresses" else p) for p in parts]
+            tied = any(e.params.get("group") == "DetailTop" and x0 <= e.params["location"][0] <= x1 and y0 <= e.params["location"][1] <= y1
+                       and room.z0 < e.params["location"][2] <= room.z1 for e in d.elements if e.kind == "brush")
+            parts = ["plinth", "belt", "cornice"] + [p for p in parts if p not in ("pilasters", "buttresses", "plinth", "belt", "cornice")] if tied else [("buttresses" if p in ("pilasters", "buttresses") and room.height >= 384 and max(x1 - x0, y1 - y0) >= 768 else "pilasters" if p == "buttresses" else p) for p in parts]
         T = detail.theme_of(d, theme, room.wall_texture, tm)
         fx = T["fixture"] if fixtures == "auto" else fixtures
         detail.fits(T, fx, *parts)
@@ -3632,6 +3660,8 @@ def _look(f: Path) -> dict:
     m = render3d.look(f, game_dir=ucc.GAME_DIR)
     m["walls"] = render3d.wall_shapes(f)
     m["team_colours"] = render3d.team_colours(f, ucc.GAME_DIR)
+    sc = render3d.load(f)
+    m["tops"] = tops.tops(render3d._solid_test(sc.model), render3d._spots(sc, 40, 0))
     return {"measured": m, "checks": rules.look_checks(m)}
 
 
@@ -3651,7 +3681,7 @@ BATCHABLE = {
               add_zone, add_light, add_player_start, add_flag, add_flag_stage, add_flag_stand, add_tunnel, add_planks, add_force_field, add_wall_prop, add_prop, remove_elements, move_elements, update_element,
               add_room, add_arc_corridor, add_window, add_puddle, add_liquid_wall, add_fountain, add_kicker, add_teleporter, add_door_frame,
               add_stack, dress_room, add_light_fixture, add_pipe, add_ribs, add_relief, add_broken_bricks,
-              add_grate_floor, add_low_platform, add_bridge, add_lift, tint_base, add_team_emblem, shape_walls, add_alcove, add_wall_panel)
+              add_grate_floor, add_low_platform, add_bridge, add_lift, join_ceiling, tint_base, add_team_emblem, shape_walls, add_alcove, add_wall_panel)
 }
 
 if __name__ == "__main__":

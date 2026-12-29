@@ -263,6 +263,10 @@ def look_checks(m: dict) -> list[dict]:
         add("walls have bays and jogs", wl["offset"] >= 0.4, wl["offset"],
             ">= 0.4 of the wall pieces set back from a neighbour (17 of 18 pool maps, median 0.62; generated 0.16-0.49)",
             "shape_walls, add_alcove, uneven corners (add_room(corners={...})), rooms joined from several carves")
+    if (m.get("tops") or {}).get("deep") is not None:
+        add("walls reach into the room at the top", m["tops"]["deep"] >= 0.13, m["tops"]["deep"],
+            ">= 0.13 of the wall has a piece 96+ deep under the ceiling (16 of 19 played maps, median 0.24; nine of ten generated maps 0.01-0.12)",
+            "join_ceiling(kind='attic' | 'jetty') along walls, 'frames' and 'braces' in between; trims of 16-48 don't count")
     if m.get("ceiling_flat") is not None:
         add("ceilings have structure", m["ceiling_flat"] <= 0.75, m["ceiling_flat"],
             "<= 0.75 of the visible ceiling in one plane (pool median 0.60, one map above 0.75; generated 0.75-0.91)",

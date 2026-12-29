@@ -29,6 +29,7 @@ Guidance for Claude Code sessions in this repository: an MCP server (`unrealed`)
   | `propkit.py` | More floor and wall props |
   | `variety.py` | Compares maps with each other |
   | `skeleton.py` | How a map is put together: height profile, lanes, stacked floors; plans to choose from |
+  | `tops.py` | Structure between wall and ceiling: frames, braces, attics, jetties; measures it on built maps |
   | `mass.py` | Big structural shapes against empty volume: ribs, claws, columns, arches, truss towers |
   | `skies.py` | Finished skies after the played maps |
   | `render3d.py` | Textured pictures of a built `.unr`, look measurements |

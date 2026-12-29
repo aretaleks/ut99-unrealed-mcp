@@ -1,0 +1,306 @@
+{
+ "Acrony": {
+  "walls": 364,
+  "joined": 0.31,
+  "sloped": 0.18,
+  "square": 0.13,
+  "depth": [
+   192,
+   256
+  ],
+  "drop": [
+   128,
+   320
+  ],
+  "pieces": 784,
+  "deep": 0.26
+ },
+ "Anfractuous": {
+  "walls": 332,
+  "joined": 0.35,
+  "sloped": 0.05,
+  "square": 0.3,
+  "depth": [
+   72,
+   256
+  ],
+  "drop": [
+   208,
+   432
+  ],
+  "pieces": 656,
+  "deep": 0.17
+ },
+ "BrokenLimits": {
+  "walls": 284,
+  "joined": 0.17,
+  "sloped": 0.06,
+  "square": 0.11,
+  "depth": [
+   96,
+   256
+  ],
+  "drop": [
+   272,
+   768
+  ],
+  "pieces": 784,
+  "deep": 0.1
+ },
+ "Command": {
+  "walls": 347,
+  "joined": 0.19,
+  "sloped": 0.1,
+  "square": 0.1,
+  "depth": [
+   96,
+   256
+  ],
+  "drop": [
+   112,
+   544
+  ],
+  "pieces": 784,
+  "deep": 0.18
+ },
+ "CTF-Cybrosis][": {
+  "walls": 398,
+  "joined": 0.29,
+  "sloped": 0.15,
+  "square": 0.14,
+  "depth": [
+   144,
+   256
+  ],
+  "drop": [
+   80,
+   496
+  ],
+  "pieces": 784,
+  "deep": 0.23
+ },
+ "Deck16": {
+  "walls": 314,
+  "joined": 0.12,
+  "sloped": 0.02,
+  "square": 0.1,
+  "depth": [
+   256,
+   256
+  ],
+  "drop": [
+   88,
+   496
+  ],
+  "pieces": 784,
+  "deep": 0.11
+ },
+ "DM-Cybrosis][": {
+  "walls": 338,
+  "joined": 0.34,
+  "sloped": 0.2,
+  "square": 0.14,
+  "depth": [
+   128,
+   256
+  ],
+  "drop": [
+   64,
+   320
+  ],
+  "pieces": 784,
+  "deep": 0.24
+ },
+ "Duku": {
+  "walls": 280,
+  "joined": 0.3,
+  "sloped": 0.04,
+  "square": 0.26,
+  "depth": [
+   160,
+   256
+  ],
+  "drop": [
+   416,
+   800
+  ],
+  "pieces": 784,
+  "deep": 0.24
+ },
+ "Entropic": {
+  "walls": 365,
+  "joined": 0.48,
+  "sloped": 0.24,
+  "square": 0.24,
+  "depth": [
+   192,
+   256
+  ],
+  "drop": [
+   320,
+   445
+  ],
+  "pieces": 784,
+  "deep": 0.46
+ },
+ "Grudge": {
+  "walls": 361,
+  "joined": 0.4,
+  "sloped": 0.11,
+  "square": 0.3,
+  "depth": [
+   160,
+   256
+  ],
+  "drop": [
+   128,
+   320
+  ],
+  "pieces": 784,
+  "deep": 0.39
+ },
+ "Iztac": {
+  "walls": 253,
+  "joined": 0.36,
+  "sloped": 0.15,
+  "square": 0.2,
+  "depth": [
+   256,
+   256
+  ],
+  "drop": [
+   192,
+   448
+  ],
+  "pieces": 648,
+  "deep": 0.31
+ },
+ "Klondike": {
+  "walls": 387,
+  "joined": 0.34,
+  "sloped": 0.2,
+  "square": 0.14,
+  "depth": [
+   128,
+   256
+  ],
+  "drop": [
+   240,
+   816
+  ],
+  "pieces": 784,
+  "deep": 0.29
+ },
+ "Nuance99": {
+  "walls": 307,
+  "joined": 0.22,
+  "sloped": 0.1,
+  "square": 0.12,
+  "depth": [
+   160,
+   256
+  ],
+  "drop": [
+   160,
+   480
+  ],
+  "pieces": 784,
+  "deep": 0.17
+ },
+ "Overflow": {
+  "walls": 365,
+  "joined": 0.4,
+  "sloped": 0.27,
+  "square": 0.12,
+  "depth": [
+   160,
+   256
+  ],
+  "drop": [
+   112,
+   272
+  ],
+  "pieces": 784,
+  "deep": 0.37
+ },
+ "PryXon": {
+  "walls": 386,
+  "joined": 0.32,
+  "sloped": 0.17,
+  "square": 0.15,
+  "depth": [
+   192,
+   256
+  ],
+  "drop": [
+   64,
+   288
+  ],
+  "pieces": 784,
+  "deep": 0.3
+ },
+ "Rankin": {
+  "walls": 296,
+  "joined": 0.12,
+  "sloped": 0.0,
+  "square": 0.12,
+  "depth": [
+   84,
+   256
+  ],
+  "drop": [
+   248,
+   384
+  ],
+  "pieces": 728,
+  "deep": 0.06
+ },
+ "Rune": {
+  "walls": 302,
+  "joined": 0.39,
+  "sloped": 0.14,
+  "square": 0.25,
+  "depth": [
+   128,
+   256
+  ],
+  "drop": [
+   160,
+   768
+  ],
+  "pieces": 784,
+  "deep": 0.24
+ },
+ "Sprinta": {
+  "walls": 403,
+  "joined": 0.23,
+  "sloped": 0.05,
+  "square": 0.18,
+  "depth": [
+   112,
+   256
+  ],
+  "drop": [
+   80,
+   726
+  ],
+  "pieces": 784,
+  "deep": 0.13
+ },
+ "Talya": {
+  "walls": 332,
+  "joined": 0.14,
+  "sloped": 0.03,
+  "square": 0.11,
+  "depth": [
+   192,
+   256
+  ],
+  "drop": [
+   176,
+   368
+  ],
+  "pieces": 784,
+  "deep": 0.13
+ }
+}
