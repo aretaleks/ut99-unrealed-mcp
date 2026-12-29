@@ -202,6 +202,8 @@ def theme_of(d: MapDoc, theme: str = "", wall: str = "", team: int | None = None
     if name not in THEMES:
         raise ValueError(f"theme must be one of {list(THEMES)}")
     T = {**THEMES[name], **getattr(d, "theme_textures", {}), "name": name}
+    if "batter" in T and "wainscot" in getattr(d, "theme_textures", {}) and "batter" not in d.theme_textures:
+        T["batter"] = T["wainscot"]  # the theme's own plate looked foreign beside the map's walls
     if team is not None:
         accent, own = getattr(d, "accent", ""), getattr(d, "theme_textures", {})
         roles = dict(TEAM_ROLES[name])

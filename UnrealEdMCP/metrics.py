@@ -370,7 +370,17 @@ def ramp_slopes(doc) -> dict:
             "steep_ramp_widths": sorted(round(w) for w in steep_widths)}
 
 
-def base_los(vox, reach, flags, rng, radius=1536, n=140) -> dict:
+def crosses(a, b, boxes) -> bool:
+    """Does the line a-b pass through one of the (lo, hi) boxes? Force fields stop shots."""
+    d = np.where(np.abs(b - a) < 1e-6, 1e-6, b - a)
+    for lo, hi in boxes:
+        t0, t1 = (lo - a) / d, (hi - a) / d
+        if max(np.minimum(t0, t1).max(), 0.0) <= min(np.maximum(t0, t1).min(), 1.0):
+            return True
+    return False
+
+
+def base_los(vox, reach, flags, rng, radius=1536, n=140, fields=()) -> dict:
     """Can a player in/near one base shoot a player in/near the other base? Samples eye-height spots within
     `radius` (straight distance) of each flag and tests every red-blue pair for line of sight."""
     r = vox.r
@@ -386,7 +396,7 @@ def base_los(vox, reach, flags, rng, radius=1536, n=140) -> dict:
     hits = []
     for a in sets[0]:
         for b in sets[1]:
-            if los(vox, a, b):
+            if los(vox, a, b) and not crosses(a, b, fields):
                 hits.append((a, b))
     ex = [[[round(float(v)) for v in a], [round(float(v)) for v in b]] for a, b in hits[:3]]
     return {"base_to_base_los_pairs": len(hits), "base_to_base_los_examples": ex}
@@ -1017,7 +1027,8 @@ def plain_blocks(doc, binfo=None, min_size: float = 96, max_size: float = 768) -
     solids = [b for b in bi if not b["sheet"] and b["csg"] in ("add", "semisolid")]
     for b in solids:
         e = doc.get(b["id"])
-        if e is None or (e.params.get("poly_flags", 0) | e.params.get("actor_flags", 0)) & 1 or e.params.get("face_textures"):
+        if e is None or (e.params.get("poly_flags", 0) | e.params.get("actor_flags", 0)) & 1 or e.params.get("face_textures") \
+                or e.params.get("group") == "SkyBox":  # the towers of a city sky
             continue
         shape = e.params.get("shape")
         if shape == "box" and not e.params.get("yaw"):
@@ -1277,7 +1288,7 @@ def compute(doc: MapDoc, res: float = 32, seed: int = 0) -> dict:
     out.update(lighting(doc, vox, reach, rng))
     out.update(ramp_slopes(doc))
     out.update(ramp_checks(doc))
-    out.update(base_los(vox, reach, flags, rng))
+    out.update(base_los(vox, reach, flags, rng, fields=stands.fields(doc)))
     # openness: local corridor width = narrowest opposite-ray pair at each spot (16 dirs -> 8 pairs)
     widths = np.min(hl[:, :8] + hl[:, 8:16], axis=1)
     out["corridor_width_median"] = round(float(np.median(widths)))

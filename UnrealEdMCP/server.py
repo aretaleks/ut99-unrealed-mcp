@@ -953,6 +953,8 @@ def add_stairs(start: list[float], floor_z: float, direction: str = "+x", steps:
     d = doc()
     if step_height > 24:
         raise ValueError("step_height > 24 cannot be walked up in UT")
+    if step_depth % 8:  # 28 deep steps left holes in the BSP under both flights of two maps
+        raise ValueError("step_depth must be a multiple of 8 (32 is the usual one): other sizes put the ramp off the grid and leave holes in the BSP")
     slope = math.degrees(math.atan2(step_height, step_depth))
     if steps * step_height > 192:
         raise ValueError(f"One flight climbs {steps * step_height:.0f}uu - split it into flights of <= 128-192uu with "
@@ -2548,11 +2550,17 @@ def _lint(d: MapDoc) -> list[str]:
     pits = [e for e in d.elements if e.kind == "zone" and e.params.get("pit_bounds")
             and e.params.get("type") in ("lava", "slime", "kill")]
     starts = [e for e in d.elements if e.kind == "playerstart"]
+    sp = None
     for ps in starts:
         x, y = ps.params["location"][:2]
         for pit in pits:
             (x0, y0), (x1, y1) = pit.params["pit_bounds"]
             if x0 - 24 <= x <= x1 + 24 and y0 - 24 <= y <= y1 + 24:
+                sp = sp or detail.Space(d)  # a deck over the hazard (oil rig, bridge) is a floor like any other
+                feet = ps.params["location"][2] - 40
+                q = np.array([[x + a, y + b, feet - h] for a, b in ((0, 0), (40, 0), (-40, 0), (0, 40), (0, -40)) for h in (6, 14, 22)], float)
+                if (sp.state(q).reshape(5, 3) != 1).any(axis=1).all():
+                    continue
                 out.append(f"PlayerStart #{ps.id} is above/at the edge of hazard pit #{pit.id} ({pit.params.get('name')})")
     if d.gametype == "ctf":
         teams = [int(e.params.get("team", 0)) for e in d.elements if e.kind == "flag"]
