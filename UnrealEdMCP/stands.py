@@ -402,3 +402,24 @@ def plain_rooms(d: MapDoc) -> dict:
             continue  # two big carves run into each other: not one rectangle any more
         plain.append(i)
     return {"rooms": len(R), "plain": plain, "share": round(len(plain) / max(1, len(R)), 2)}
+
+
+def flag_seen(open_, flag, cell: float = 48) -> dict[str, float | None]:
+    """Share of the floor 600-1000, 1000-1500 and 1500-2400 away from which the flag is in plain sight. open_(points) -> bool array;
+    flag = [x, y, floor of the stand]. The highest floor within 320 up or down counts at each spot."""
+    fx, fy, fz = flag
+    g = np.arange(-2400, 2401, cell)
+    P = np.stack(np.meshgrid(fx + g, fy + g, indexing="ij"), -1).reshape(-1, 2)
+    d = np.hypot(P[:, 0] - fx, P[:, 1] - fy)
+    P, d = P[(d >= 600) & (d < 2400)], d[(d >= 600) & (d < 2400)]
+    zs = np.arange(fz + 384, fz - 337, -16)
+    col = open_(np.c_[np.repeat(P, len(zs), 0), np.tile(zs + 8, len(P))]).reshape(len(P), -1)  # 720 high columns, top first
+    stand = ~col[:, 5:] & col[:, 4:-1] & col[:, 3:-2] & col[:, 2:-3] & col[:, 1:-4] & col[:, :-5]  # solid under 80 of air
+    has = stand.any(1)
+    z = zs[5:][np.argmax(stand, 1)] + 16
+    E, d = np.c_[P, z + 64.0][has], d[has]
+    T, see = np.array([fx, fy, fz + 48.0]), np.ones(len(E), bool)
+    for t in np.linspace(0.01, 0.99, 150):
+        j = np.flatnonzero(see)
+        see[j] = open_(E[j] + (T - E[j]) * t)
+    return {f"{a}-{b}": round(float(see[(d >= a) & (d < b)].mean()), 2) if ((d >= a) & (d < b)).any() else None for a, b in ((600, 1000), (1000, 1500), (1500, 2400))}

@@ -1345,6 +1345,9 @@ def compute(doc: MapDoc, res: float = 32, seed: int = 0) -> dict:
     out["flag_view"] = [fv[0][0], fv[1][0]]
     fo = stands.flag_open(lambda P: _sp.state(P) != 1, {t: flags[t] for t in (0, 1)})
     out["flag_open"] = [fo[0], fo[1]]
+    ff = stands.fields(doc)  # force fields stop shots too
+    clear = lambda P: (_sp.state(P) == 1) & ~np.any([((P > lo) & (P < hi)).all(1) for lo, hi in ff] or [np.zeros(len(P), bool)], axis=0)  # noqa: E731
+    out["flag_seen"] = [stands.flag_seen(clear, flags[t] - [0, 0, 64], 80) for t in (0, 1)]
     out["flag_view_list"] = [{"length": v[0], "yaw": v[1], "from": v[2]} for v in fv.values()]
     out.update(platform_access(doc, W, vox, reach))
     out.update(spawn_groups(doc, vox))

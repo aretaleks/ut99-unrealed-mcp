@@ -141,6 +141,13 @@ def evaluate(m: dict) -> list[dict]:
         add("flag stand isn't wide open", max(fo) <= 0.8, f"{[f'{v:.0%}' for v in fo]} of the front of the stand is open for 900+",
             "<= 80% (16 played maps 10-76%; Blockhouse 88% and Hullbreach 95% felt too open)",
             "a wall or pillar in front of the flag, a bend behind the wide door, or two narrower openings beside each other instead of one")
+    fs = [v["1500-2400"] for v in m.get("flag_seen") or [] if v["1500-2400"] is not None]
+    if fs:
+        near = [v["1000-1500"] for v in m["flag_seen"]]
+        add("flag stand is covered from afar", max(fs) <= 0.12, f"{[f'{v:.0%}' for v in fs]} of the floor 1500-2400 away sees the flag (1000-1500: {near})",
+            "<= 12% (24 of 28 played maps, the 18 most played at most 11%; Command 0%)",
+            "direct shots at the flag from the far doors (CTF-Caldera): a wall or team screen right in front of the stand and thick pillars at its "
+            "front corners, as on Command")
     xw = [v for v in m.get("flag_exit_width_ratio") or [] if v]
     if xw:
         add("flag-room exits differ in width", min(xw) >= 1.7,
