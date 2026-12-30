@@ -1136,7 +1136,7 @@ def liquid_wall(w: Wall, z0: float, width: float, height: float, kind: str, T: d
     out = [hole, w.panel(sq(-h, h, z0, z0 + height - 4), -12, -4, "semisolid", BARS, g, poly_flags=PF_MASKED | PF_TWOSIDED)]
     f = 12
     for r in (sq(-h - f, -h, z0, z0 + height), sq(h, h + f, z0, z0 + height), sq(-h - f, h + f, z0 + height, z0 + height + f), sq(-h - f, h + f, z0 - f, z0)):
-        out.append(w.panel(r, 0, 8, "semisolid", T["trim"], g, tex_scale=fit_scale(f, tex_size(T["trim"])[1])))
+        out.append(w.panel(r, 0, 8, "semisolid", T["trim"], g, tex_scale=fit_scale(f, tex_size(T["trim"])[1]), wall_base=z0 - f))  # one anchor: no seams between the four
     zm = z0 + height * 0.5
     return out + [light(w.at(0, -depth / 2, zm), 150, 10, hue, sat), light(w.at(0, 48, zm), 90, 12, hue, sat), sound(w.at(0, -depth / 2, z0 + 24), snd)]
 
@@ -1493,8 +1493,30 @@ def _pad_flights(e, vzs, sp) -> list[tuple]:
         q = P[k - 1] if k else p0
         down = P[k, 2] < q[2] and (sp.state(np.array([q[0], q[1], P[k, 2]]) + body) != OPEN).any()
         at = q.round().astype(int).tolist()
-        out.append((vz, s, None, at) if down else (vz, s, at, None))
+        over = None if down else _up_the_shaft(sp, q, u, vz - 950 * T[k], e.params["target"][2], body)
+        out.append((vz, s, None, at) if down else (vz, s, None, over) if over else (vz, s, at, None))
     return out
+
+
+def _up_the_shaft(sp, q, u, vz: float, top: float, body) -> list | None:
+    """A pad at the bottom of a shaft (CTF-Caldera): players slide up its wall and steer over the edge. Landing, or None when this is no shaft
+    (walls on 3+ sides within 160), they don't come out of it, or can't steer onto the floor. Steering: 400 uu/s^2, UT allows about 700."""
+    D = [(math.cos(a), math.sin(a)) for a in np.arange(8) * math.pi / 4]
+    wall = [any((sp.state(np.array([[q[0] + c * r, q[1] + n * r, q[2]] for r in range(24, 161, 8)])) != OPEN)) for c, n in D[::2]]
+    if vz <= 0 or sum(wall) < 3:
+        return None
+    p, w = np.array(q, float), 0.0
+    for _ in range(300):
+        up = p + [0, 0, vz * 0.01]
+        if (sp.state(up + body) != OPEN).any():
+            return p.round().astype(int).tolist() if vz < 0 and abs(p[2] - 40 - top) < 32 else None
+        p, vz = up, vz - 9.5
+        on = p + [u[0] * (w + 4) * 0.01, u[1] * (w + 4) * 0.01, 0]
+        if (sp.state(on + body) == OPEN).all():
+            p, w = on, min(400.0, w + 4)
+        else:
+            w = 0.0
+    return None
 
 
 def _pad_fault(e, s: float, hit, land) -> str:

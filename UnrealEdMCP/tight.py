@@ -37,17 +37,19 @@ def _label(a: np.ndarray) -> np.ndarray:
     return lab
 
 
-def slots(free: np.ndarray, width: float, cell: float = CELL) -> list[tuple]:
-    """Gaps under `width` in a floor plan: strips a disc of that width doesn't fit in, touching wider floor at two separate places."""
+def slots(free: np.ndarray, width: float, cell: float = CELL, own: np.ndarray | None = None) -> list[tuple]:
+    """Gaps under `width` in a floor plan: strips a disc of that width doesn't fit in, touching wider floor at two separate places.
+    own: cells of the floor in question; strips mostly on the steps and floors beside it belong to another level."""
     f = np.pad(free, 1)
     r = width / cell / 2
     core = ~_grow(~f, r - 0.01)
     wide = _grow(core, r + 0.5) & f
     thin = _label(f & ~wide)
+    mine = None if own is None else np.pad(own, 1)
     out = []
     for k in range(1, thin.max() + 1):
         t = thin == k
-        if t.sum() < 6:
+        if t.sum() < 6 or mine is not None and mine[t].mean() < 0.5:
             continue
         x, y = np.nonzero(t)
         x0, x1, y0, y1 = max(0, x.min() - 2), x.max() + 3, max(0, y.min() - 2), y.max() + 3
@@ -72,6 +74,21 @@ def slots_of(solid, lo, hi, levels, width: float) -> list[dict]:
         i = i[~at(70, P[i])]
         i = i[at(-4, P[i]) | at(-20, P[i]) | at(20, P[i])]
         free[i] = True
+        own = free.copy()
+        # the same downwards: the deck a step below (its top 21-44 lower)
+        j = np.flatnonzero(~free)
+        j = j[~at(-20, P[j])]
+        j = j[at(-44, P[j])]
+        j = j[~at(28, P[j])]
+        j = j[~at(70, P[j])]
+        step = np.zeros(len(P), bool)
+        step[i] = ~at(-4, P[i]) & at(-20, P[i])
+        if len(j) and step.any():
+            low = np.zeros(len(P), bool)
+            low[j] = True
+            lab = _label(low.reshape(len(gx), len(gy)))
+            near = _grow(step.reshape(lab.shape), 1.5)
+            free |= np.isin(lab, np.setdiff1d(np.unique(lab[near]), [0])).ravel()
         # a floor 28-44 higher is still walkable when a step leads up to it (CTF-Caldera's terrace, two steps of 16)
         j = np.flatnonzero(~free)
         j = j[at(28, P[j])]
@@ -85,7 +102,7 @@ def slots_of(solid, lo, hi, levels, width: float) -> list[dict]:
             lab = _label(up.reshape(len(gx), len(gy)))
             near = _grow(step.reshape(lab.shape), 1.5)
             free |= np.isin(lab, np.setdiff1d(np.unique(lab[near]), [0])).ravel()
-        for x, y, n in slots(free.reshape(len(gx), len(gy)), width):
+        for x, y, n in slots(free.reshape(len(gx), len(gy)), width, own=own.reshape(len(gx), len(gy))):
             out.append({"at": [round(gx[0] + x * CELL), round(gy[0] + y * CELL), round(z)], "area": round(n * CELL * CELL)})
     return out
 
