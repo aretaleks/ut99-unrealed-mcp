@@ -866,6 +866,10 @@ def add_corridor(
 def _prism(points, z_min, z_max, csg, texture, face_textures, group):
     d = doc()
     pts = [[d.snap(p[0]), d.snap(p[1])] for p in points]
+    pts = [p for i, p in enumerate(pts) if p != pts[i - 1]]
+    area = abs(sum(pts[i - 1][0] * p[1] - p[0] * pts[i - 1][1] for i, p in enumerate(pts))) / 2
+    if len(pts) < 3 or area < 1 or z_max - z_min <= 0:  # CTF-Terminus: 12 wide rails became planes, and the engine built the hall round them solid
+        raise ValueError(f"the prism has no width or height after snapping to the {d.grid} grid: {points}, z {z_min} to {z_max}. Make it at least one grid step wide")
     cx = d.snap(sum(p[0] for p in pts) / len(pts))
     cy = d.snap(sum(p[1] for p in pts) / len(pts))
     return d.add("brush", shape="prism", csg=csg, location=[cx, cy, (z_min + z_max) / 2],

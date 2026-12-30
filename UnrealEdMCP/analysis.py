@@ -158,7 +158,8 @@ class Voxels:
         for b in self.binfo:
             if b["sheet"] or b["csg"] == "nonsolid":
                 continue
-            slab = b["csg"] == "add" and doc.get(b["id"]).params.get("group") == "Walkway"
+            size = b["hi"] - b["lo"]  # any deck thinner than a cell, not only add_walkway's (CTF-Arboretum: a balcony at 208 was missing)
+            slab = b["csg"] == "add" and (doc.get(b["id"]).params.get("group") == "Walkway" or size[2] < r and min(size[:2]) >= 96)
             sl, P = self._sub(b["lo"] - (0, 0, r / 2 if slab else 0), b["hi"])
             if P is None:
                 continue

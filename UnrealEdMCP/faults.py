@@ -28,7 +28,7 @@ def blocked_passages(d: MapDoc, sp: Space | None = None, ids: set | None = None)
               and (ids is None or e.id in ids)]
     if not solids:
         return []
-    mouths = {i for i, *_ in detail.doorways(d)}
+    mouths = None  # slow (every opening is probed), so only looked up once a piece really touches a passage: add_prop asks for each spot
     halls = [_box(d, e) for e in E if e.params.get("csg") == "subtract" and str(e.params.get("group") or "") in ("", "Rooms")]
     halls = [(a, b) for a, b in halls if min(b[:2] - a[:2]) > 448]
     for e in E:
@@ -36,8 +36,12 @@ def blocked_passages(d: MapDoc, sp: Space | None = None, ids: set | None = None)
         if e.params.get("csg") != "subtract" or not (g in ("", "Doors") or "Tunnel" in g):
             continue
         lo, hi = _box(d, e)
+        if not any((np.minimum(hi + [0, 0, 96], b) - np.maximum(lo, a) >= (16, 16, 32)).all() for _, a, b in solids):
+            continue
         # a stairwell that comes up through the floor of a hall: whatever stands over the hole counts too (Redgorge: a spire)
         well = any(-8 < hi[2] - a[2] <= 96 and lo[2] < a[2] - 48 and (np.minimum(hi, b) - np.maximum(lo, a) > 64)[:2].all() for a, b in halls)
+        if mouths is None and not (well or "Tunnel" in g):
+            mouths = {i for i, *_ in detail.doorways(d)}
         if not (well or e.id in mouths or "Tunnel" in g):
             continue
         hi = hi + [0, 0, 96 if well else 0]
