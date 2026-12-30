@@ -13,6 +13,7 @@ import math
 
 import numpy as np
 
+import detail
 import stands
 import walkways
 
@@ -1093,6 +1094,18 @@ def big_open_rooms(doc, binfo=None, min_area: float = 1.5e6, min_pieces: int = 3
         if size[2] < 320 or min(size[0], size[1]) < 768 or area < (0.8e6 if tall else min_area):
             continue
         floor = b["lo"][2]
+        for z in doc.elements:  # a cave with a lake over its floor (add_lake): the decks and walks are the floor, not the lava
+            pb = z.params.get("pit_bounds") if z.kind == "zone" and z.params.get("lake") else None
+            top = z.params["pit_top"] if pb else 0
+            if not pb or not (b["lo"][2] < top < b["hi"][2] and (np.array(pb[0]) < b["hi"][:2]).all() and (np.array(pb[1]) > b["lo"][:2]).all()):
+                continue
+            X, Y = np.meshgrid(np.arange(b["lo"][0] + 32, b["hi"][0], 64), np.arange(b["lo"][1] + 32, b["hi"][1], 64), indexing="ij")
+            zs = top + np.arange(8, 200, 16)
+            P = np.stack([np.repeat(X.ravel(), len(zs)), np.repeat(Y.ravel(), len(zs)), np.tile(zs, X.size)], 1)
+            land = (detail.Space(doc).state(P) != 1).reshape(-1, len(zs)).any(1)
+            area, floor = max(float(land.sum()) * 64 * 64, 1.0), top + 112
+        if area < (0.8e6 if tall else min_area):
+            continue
         pieces, covered = 0, 0.0
         for o in solids:
             if (o["lo"][:2] >= b["hi"][:2]).any() or (o["hi"][:2] <= b["lo"][:2]).any():

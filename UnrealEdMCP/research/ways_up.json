@@ -1,0 +1,178 @@
+{
+ "maps with at least one": {
+  "lifts": "15 of 28",
+  "bouncers": "17 of 28",
+  "portals": "5 of 28",
+  "neither lift nor bouncer": "5 of 28"
+ },
+ "maps": {
+  "CTF-Klondike": {
+   "file": "CTF-Klondike-PG1-SA.unr",
+   "lifts": 0,
+   "bouncers": 0,
+   "portals": 0
+  },
+  "CTF-Duku": {
+   "file": "CTF-Duku-PG1-SA.unr",
+   "lifts": 0,
+   "bouncers": 6,
+   "portals": 0
+  },
+  "CTF-Command": {
+   "file": "CTF-Command-G1.unr",
+   "lifts": 0,
+   "bouncers": 0,
+   "portals": 0
+  },
+  "CTF-Iztac": {
+   "file": "CTF-Iztac-PG1-SA.unr",
+   "lifts": 8,
+   "bouncers": 0,
+   "portals": 0
+  },
+  "CTF-Anfractuous": {
+   "file": "CTF-Anfractuous-PG1.unr",
+   "lifts": 2,
+   "bouncers": 0,
+   "portals": 0
+  },
+  "CTF-Nuance99": {
+   "file": "CTF-Nuance99-PG1-SA.unr",
+   "lifts": 10,
+   "bouncers": 14,
+   "portals": 0
+  },
+  "CTF-Rune": {
+   "file": "CTF-Rune-SA-RE3.unr",
+   "lifts": 0,
+   "bouncers": 0,
+   "portals": 0
+  },
+  "CTF-Acrony": {
+   "file": "CTF-Acrony-RM2.unr",
+   "lifts": 2,
+   "bouncers": 0,
+   "portals": 0
+  },
+  "CTF-Overflow": {
+   "file": "CTF-Overflow-PG1-SA.unr",
+   "lifts": 4,
+   "bouncers": 6,
+   "portals": 8
+  },
+  "CTF-Sprinta": {
+   "file": "CTF-SprintaLE15.unr",
+   "lifts": 0,
+   "bouncers": 10,
+   "portals": 0
+  },
+  "CTF-Grudge": {
+   "file": "CTF-Grudge-PG2.unr",
+   "lifts": 2,
+   "bouncers": 0,
+   "portals": 0
+  },
+  "CTF-Entropic": {
+   "file": "CTF-Entropic-PG1-SA.unr",
+   "lifts": 0,
+   "bouncers": 4,
+   "portals": 0
+  },
+  "CTF-PryXon": {
+   "file": "CTF-PryXon-SA-RE3.unr",
+   "lifts": 0,
+   "bouncers": 2,
+   "portals": 0
+  },
+  "CTF-Talya": {
+   "file": "CTF-Talya-PG1.unr",
+   "lifts": 2,
+   "bouncers": 4,
+   "portals": 0
+  },
+  "CTF-BrokenLimits": {
+   "file": "CTF-BrokenLimits-PG1-SA.unr",
+   "lifts": 0,
+   "bouncers": 6,
+   "portals": 4
+  },
+  "CTF-Rankin": {
+   "file": "CTF-Rankin-PG2-SA.unr",
+   "lifts": 2,
+   "bouncers": 0,
+   "portals": 0
+  },
+  "CTF-Achromatic": {
+   "file": "CTF-Achromatic-RE4.unr",
+   "lifts": 0,
+   "bouncers": 14,
+   "portals": 0
+  },
+  "CTF-Mesmerize": {
+   "file": "CTF-Mesmerize-PG1-SA.unr",
+   "lifts": 0,
+   "bouncers": 0,
+   "portals": 4
+  },
+  "CTF-Switchback": {
+   "file": "CTF-Switchback-RC7.unr",
+   "lifts": 0,
+   "bouncers": 16,
+   "portals": 0
+  },
+  "CTF-Drunklet": {
+   "file": "CTF-Drunklet-RE3.unr",
+   "lifts": 4,
+   "bouncers": 8,
+   "portals": 4
+  },
+  "CTF-Turbo": {
+   "file": "CTF-TurboB1.unr",
+   "lifts": 6,
+   "bouncers": 2,
+   "portals": 4
+  },
+  "CTF-Elsinore": {
+   "file": "CTF-Elsinore-RC2.unr",
+   "lifts": 8,
+   "bouncers": 6,
+   "portals": 0
+  },
+  "CTF-Azcanize": {
+   "file": "CTF-Azcanize-SA-RE3.unr",
+   "lifts": 4,
+   "bouncers": 2,
+   "portals": 0
+  },
+  "CTF-Bleak": {
+   "file": "CTF-Bleak][-SA-RE2.unr",
+   "lifts": 4,
+   "bouncers": 4,
+   "portals": 0
+  },
+  "CTF-EternalCave": {
+   "file": "CTF-EternalCave-PG4.unr",
+   "lifts": 0,
+   "bouncers": 0,
+   "portals": 0
+  },
+  "CTF-FirenzeJr": {
+   "file": "CTF-FirenzeJr.unr",
+   "lifts": 4,
+   "bouncers": 0,
+   "portals": 0
+  },
+  "CTF-Naos": {
+   "file": "CTF-Naos-SA-RE2.unr",
+   "lifts": 0,
+   "bouncers": 14,
+   "portals": 0
+  },
+  "CTF-Nix": {
+   "file": "CTF-NIXLE15-sa.unr",
+   "lifts": 2,
+   "bouncers": 2,
+   "portals": 0
+  }
+ }
+}

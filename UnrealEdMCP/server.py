@@ -24,6 +24,7 @@ import ucc  # noqa: E402
 import analysis  # noqa: E402
 import autofix  # noqa: E402
 import metrics as mmetrics  # noqa: E402
+import pads
 import propkit
 import skeleton
 import stands
@@ -213,7 +214,38 @@ def new_map(name: str, title: str = "", author: str = "Claude", default_texture:
     m.accent = accent or _fresh_accent()
     STATE.update(doc=m, name=name, patch=None)
     save()
-    return f"New map '{name}' created (grid {grid}, team colour on: {m.accent})."
+    return f"New map '{name}' created (grid {grid}, team colour on: {m.accent}). {_ways_note()}"
+
+
+def _ways_up(n: int = 8) -> list[dict]:
+    """Lifts and bouncers of the n latest map projects, newest first, without the open one."""
+    out = []
+    for f in sorted(PROJECTS.glob("*.json"), key=lambda f: -f.stat().st_mtime):
+        if f.stem == STATE.get("name") or f.name.endswith(".patch.json"):
+            continue
+        try:
+            els = json.loads(f.read_text(encoding="utf-8"))["elements"]
+        except (ValueError, OSError, KeyError, TypeError):
+            continue
+        K = [e["params"] for e in els if e["kind"] == "kicker"]
+        out.append({"lifts": sum(e["kind"] == "mover" for e in els), "target": sum(not k.get("keep_speed") for k in K),
+                    "up": sum(bool(k.get("keep_speed")) for k in K), "pads": [k["pad"] for k in K if k.get("pad")]})
+        if len(out) == n:
+            break
+    return out
+
+
+def _ways_note() -> str:
+    """What the last maps used to get up, against the played maps (research/ways_up.json): 28 of 34 generated maps had lifts, 4 had bouncers."""
+    W = _ways_up()
+    if len(W) < 3:
+        return ""
+    lift, kick = sum(w["lifts"] > 0 for w in W), sum(w["target"] + w["up"] > 0 for w in W)
+    t, u = sum(w["target"] > 0 for w in W), sum(w["up"] > 0 for w in W)
+    tip = ["no lift on this map: ramps, planks, drops or a bouncer instead"] if lift > len(W) / 2 else []
+    tip += ["give it bouncers" + (" that only throw up (keep_speed=True)" if t > u else " that throw at a target" if u > t else "")] if kick < len(W) / 2 else []
+    return (f"Ways up on your last {len(W)} maps: lifts on {lift}, bouncers on {kick} (throwing at a target {t}, straight up {u}). Played maps: lifts 15 of 28, bouncers "
+            "17 of 28, neither 5 of 28." + (" So: " + "; ".join(tip) + "." if tip else ""))
 
 
 def _fresh_accent() -> str:
@@ -1295,9 +1327,9 @@ def _tex_size(tex: str) -> list[int]:
 
 
 @mcp.tool()
-def add_kicker(x: float, y: float, floor_z: float, target: list[float], apex: float = 40, pad: str | bool = "ring",
-               pad_texture: str = "", center_texture: str = "", light: bool = True, light_hue: int = 30,
-               light_saturation: int = 160, beam_texture: str = "", keep_speed: bool = False) -> str:
+def add_kicker(x: float, y: float, floor_z: float, target: list[float], apex: float = 40, pad: str | bool = "",
+               pad_texture: str = "", center_texture: str = "", light: bool = True, light_hue: int | None = None,
+               light_saturation: int = 160, beam_texture: str = "", keep_speed: bool = False, place: str = "") -> str:
     """Bouncer / jump pad (UT Kicker, as on Duku; Nuance uses jump pads): launches players from [x,y] at floor_z so
     they land on target [x,y,floor_z]. apex = extra height of the arc above the higher end: keep it low (32-64), a high arc is
     slow and makes the player an easy target. A pad cancels the player's own speed, so it must throw at 450+ uu/s sideways:
@@ -1310,24 +1342,36 @@ def add_kicker(x: float, y: float, floor_z: float, target: list[float], apex: fl
     the player goes on (into a passage, not at a wall). Use kickers
     (or add_teleporter) to reach elevated paths quickly instead of long ramps. The KickVelocity is solved for UT
     gravity (950) with bKillVelocity=True, so the landing is predictable.
-    pad = a pad design from the community maps, so players recognise it as a bouncer (never a block):
-      'ring'     (default; Duku, Entropic) 160 octagon plate 8 high with a 96 recessed, glowing centre;
-      'disc'     (Inca, Spirit, Sprinta) 112 round glowing disc, 6 high;
-      'pedestal' (SpiritRedux, Overflow) 128 octagon, 24 high (a step), octagonal pad graphic on top;
-      'inset'    (w00t, ]STORM[) square glowing inlay in a framed recess;
-      False / 'none' = no pad. pad_texture = rim / body, center_texture = the glowing (unlit) centre - pick ones
-    that stand out from the floor (team colours, lights, arrows). The centre texture is fitted like on the
-    community pads: one tile across the centre, its middle on the pad's middle (a pad graphic, light or target
-    shows whole instead of a random slice); the rim stays world-aligned. Ancient / castle maps get carved discs
-    (Ancient.Deco.az-3a, DCRL) for disc and pedestal. light=True puts a coloured light just above it
-    (Duku: orange, hue 30). beam_texture (e.g. 'HubEffects.Steam1') adds a translucent column of crossed sheets
-    over the pad (PryXon smoke, NIXLE steam), visible from afar."""
+    Use both kinds: some maps with pads that throw at a target, some with keep_speed pads, some with one of each. Played maps: 5 of 8 only
+    throw up, 2 only at a target, 1 both; 20 of 21 generated maps only threw at a target.
+    pad = design, never a block. Empty = the one your last maps used least among those that fit the place and the kind of pad; one map keeps one
+    design per kind. Pads that throw at a target point there (chevrons, a rising board); the others are round.
+    place = 'futuristic' | 'alien' | 'industrial' | 'city' | 'ancient' | 'castle' | 'cave' (empty = from the theme and the floor's texture):
+      futuristic: emitter, starplate (up), chevrons (target), launchpad (both)
+      alien:      maw, membrane (up), tongue, spine (target)
+      industrial: fan, helipad (up), chevrons, tailgate (target), steamer (both)
+      city:       fan, helipad, starplate (up), chevrons, tailgate (target), launchpad, steamer (both)
+      ancient:    sundisc, compass (up), glyphs, catapult (target), runestone (both)
+      castle:     compass (up), catapult, gatestone (target), boards, runestone (both)
+      cave:       geyser (up), catapult, gatestone (target), boards (both)
+    Older ones, by name only: 'ring' (Duku, Entropic), 'disc' (Inca, Spirit), 'pedestal' (Overflow), 'inset' (w00t); False = no pad.
+    pad_texture = rim / body, center_texture = the glowing (unlit) middle: one finished picture (a pad graphic, light, target, carved disc) that stands
+    out from the floor; one tile is fitted to the pad. light=True puts a coloured light just above it; light_hue empty = the design's.
+    beam_texture (e.g. 'HubEffects.Steam1') adds a translucent column over the pad (PryXon smoke, NIXLE steam); geyser, fan and steamer bring one."""
     d = doc()
-    style = "ring" if pad is True else ("none" if pad in (False, None, "", "none") else pad)
-    if style not in KICKER_PADS and style != "none":
-        raise ValueError(f"pad must be one of {list(KICKER_PADS)} or 'none'")
+    if place and place not in pads.PLACES:
+        raise ValueError(f"place must be one of {pads.PLACES}")
+    style = "none" if pad is False or pad in (None, "none") else _fresh_pad(d, x, y, floor_z, place, not keep_speed) if pad in (True, "") else pad
+    if style not in KICKER_PADS and style not in pads.DESIGNS and style != "none":
+        raise ValueError(f"pad must be one of {[*pads.DESIGNS, *KICKER_PADS]} or 'none'")
+    new = pads.DESIGNS.get(style)
+    if new and new["way"] == ("up" if not keep_speed else "target"):
+        raise ValueError(f"'{style}' is a pad that " + ("throws at a target: its shape points there. With keep_speed=True take a round one: " if keep_speed else
+                         "only throws up (keep_speed=True). For a target take: ")
+                         + ", ".join(n for n, q in pads.DESIGNS.items() if q["way"] in ("any", "up" if keep_speed else "target")))
     P = KICKER_PADS.get(style, {})
-    stand = {"ring": P.get("recess", 0), "disc": P.get("height", 0), "pedestal": P.get("height", 0)}.get(style, 0)
+    stand = {"ring": P.get("recess", 0), "disc": P.get("height", 0), "pedestal": P.get("height", 0)}.get(style, 0) or (pads.TOP[new["shape"]] if new else 0)
+    light_hue = (new or {}).get("hue", 30) if light_hue is None else light_hue
     x, y = d.snap(x), d.snap(y)  # the kicker stands on the middle of its pad, which is on the grid
     twin = _same_way_up(d, "kicker", [x, y, floor_z], target[2])
     if twin:
@@ -1338,7 +1382,7 @@ def add_kicker(x: float, y: float, floor_z: float, target: list[float], apex: fl
     vz = math.sqrt(2 * GRAVITY * (top - s0[2]))
     T = vz / GRAVITY + math.sqrt(2 * (top - t0[2]) / GRAVITY)
     vel = [0.0, 0.0, vz] if keep_speed else [(t0[0] - s0[0]) / T, (t0[1] - s0[1]) / T, vz]
-    els = [d.add("kicker", location=s0, target=list(target), velocity=[round(v, 2) for v in vel], apex=apex)]
+    els = [d.add("kicker", location=s0, target=list(target), velocity=[round(v, 2) for v in vel], apex=apex, pad=style)]
     if keep_speed:
         els[0].params.update(keep_speed=True, time=round(T, 3))
     cx, cy = d.snap(x), d.snap(y)
@@ -1353,6 +1397,15 @@ def add_kicker(x: float, y: float, floor_z: float, target: list[float], apex: fl
         return d.add("brush", shape="cylinder", csg=csg, location=[cx, cy, (z0 + z1) / 2], radius=r, height=z1 - z0,
                      sides=n, texture=rim, face_textures=faces, face_flags=flags or {}, group="KickerPads",
                      face_fit={fit: [width] + csz} if fit else {})
+    if new:
+        yaw = math.degrees(math.atan2(t0[1] - y, t0[0] - x))
+        sp, free = detail.Space(d), 0.0
+        while free < 200 and (sp.state(np.array([[x + (free + 8) * math.cos(math.radians(yaw)), y + (free + 8) * math.sin(math.radians(yaw)), floor_z + h] for h in (-8, 24)])) == 1).tolist() == [False, True]:
+            free += 8
+        if new["shape"] == "shaft" and (sp.state(np.array([[x + i, y + j, floor_z - 40] for i in (-60, 0, 60) for j in (-60, 0, 60)])) == 1).any():
+            raise ValueError(f"'{style}' sinks 12 into the floor: it needs 40 of rock below")
+        els += _put(pads.build(style, x, y, floor_z, yaw, _tex_size, pad_texture, center_texture, free))
+        beam_texture = beam_texture or new.get("column", "")
     if style == "ring":  # plate, then a shallow recess with a glowing floor (its bottom face) - Duku's construction
         els.append(cyl(P["width"], floor_z, floor_z + P["height"], "add", {"top": rim, "sides": rim}))
         els.append(cyl(P["inner"], floor_z + P["recess"], floor_z + P["height"] + 16, "subtract",
@@ -1437,6 +1490,93 @@ def add_liquid_wall(center: list[float], facing: float, floor_z: float, width: f
         raise ValueError("width and height are 64-384, and its lower edge must be 16+ above the floor")
     _need_wall(d, w, width / 2 + 12, z0 - 12, z0 + height + 12, 72, 9)
     return _brief(_put(detail.liquid_wall(w, z0, width, height, kind, T, _tex_size)))
+
+
+@mcp.tool()
+def add_lake(min_xy: list[float], max_xy: list[float], surface_z: float, bed_z: float, type: str = "lava", name: str = "",
+             damage_per_sec: int | None = None, surface_texture: str = "", surface_pan: str = "v", sound: bool = True) -> str:
+    """Lava, slime or water lake over the whole floor of a cave or yard that is already carved down to bed_z (CTF-Command: decks and walks
+    stand in one big slime lake). Give the rectangle round the cave: the surface may run on into the rock. Unlike add_hazard_pit it doesn't
+    dig a hole, so the shore has the cave's own shape and decks may stand over the fluid.
+    Rules it checks: every floor players can stand on beside or over the lake is 128+ above surface_z (no way out by swimming), and nothing else
+    is open at the height of the surface inside the rectangle. Kerbs along the walks (add_box, 32-48 high) are how Command keeps players in.
+    One lake per cave; caves whose lakes lie at different heights must not touch below the higher surface. Build decks, walks and pillars first."""
+    d = doc()
+    if type not in detail.LIQUIDS:
+        raise ValueError(f"type: {list(detail.LIQUIDS)}")
+    if surface_z - bed_z < 48:
+        raise ValueError("the bed must be 48+ below the surface")
+    sf = d.snap(surface_z)
+    c, s = _box_minmax([min_xy[0], min_xy[1], bed_z], [max_xy[0], max_xy[1], sf])
+    x0, y0, x1, y1 = c[0] - s[0] / 2, c[1] - s[1] / 2, c[0] + s[0] / 2, c[1] + s[1] / 2
+    X, Y = np.meshgrid(np.arange(x0 + 17, x1, 32), np.arange(y0 + 17, y1, 32), indexing="ij")
+    X, Y = X.ravel(), Y.ravel()
+    zs = np.concatenate([[sf - 8, sf + 8], np.arange(sf + 12, sf + 120, 12), np.arange(sf + 120, sf + 220, 12)])
+    P = np.stack([np.repeat(X, len(zs)), np.repeat(Y, len(zs)), np.tile(zs, len(X))], 1)
+    st = (detail.Space(d).state(P) == 1).reshape(-1, len(zs))
+    wet = st[:, 0] & st[:, 1]
+    if not wet.any():
+        raise ValueError("nothing is open at this height: carve the cave down to bed_z first")
+    out = []
+    for j in range(2, len(zs)):
+        if not 48 < zs[j] - sf < 128:  # lower than that nobody jumps out from it either (the swell of a fall)
+            continue
+        low = ~st[:, j - 1] & st[:, j:j + 7].all(1)  # solid with a player's height of air above it
+        out += [[round(float(X[i])), round(float(Y[i])), round(float(zs[j]) - 6)] for i in np.flatnonzero(low)]
+    deadly = type in ("lava", "slime")
+    flags = (PF_PORTAL | PF_TWOSIDED | PF_NOTSOLID | PF_TRANSLUCENT | (PF_UNLIT if deadly else 0) | {"u": PF_AUTOUPAN, "v": PF_AUTOVPAN, "none": 0}[surface_pan])
+    portal = d.add("brush", shape="sheet", csg="add", location=[c[0], c[1], sf], width=s[0], height=s[1], axis="z", poly_flags=flags,
+                   texture=surface_texture or detail.LIQUIDS[type][0], group="ZonePortals", tex_scale=2.0)
+    W = np.c_[X[wet], Y[wet]]
+    # the zone actor and the lights go where the lake is widest: far from everything solid
+    far = lambda q: float(np.min(np.hypot(*(np.c_[X[~wet], Y[~wet]] - q).T))) if (~wet).any() else 999.0  # noqa: E731
+    pick = W[:: max(1, len(W) // 300)]
+    at = max(pick, key=far)
+    zp = {"type": type, "name": name or f"{type.title()} Lake", "location": [float(at[0]), float(at[1]), (sf + bed_z) / 2], "pit_bounds": [[x0, y0], [x1, y1]],
+          "pit_top": sf, "pit_depth": sf - bed_z, "pit_drop": 0, "vista": True, "lake": True}
+    if damage_per_sec is not None:
+        zp["damage_per_sec"] = damage_per_sec
+    els = [portal, d.add("zone", **zp)]
+    _, _, snd, hue, sat = detail.LIQUIDS[type]
+
+    def spread(gap):  # points over the water, `gap` apart
+        got = []
+        for q in sorted(pick.tolist(), key=lambda q: (q[0] // gap, q[1])):
+            if all(math.hypot(q[0] - r[0], q[1] - r[1]) >= gap for r in got) and far(q) > 40:
+                got.append(q)
+        return got
+    if deadly:
+        els += _put([detail.light((*q, sf + 56), 170, 22, hue, sat) for q in spread(448)])
+    if sound:
+        els += _put([detail.sound((*q, sf + 16), snd, 40) for q in spread(1100)])
+    note = f"; WARNING: floor less than 128 above the fluid, players can climb out at {out[:4]} ({len(out)} spots): raise it, lower the lake, or fence it off" if out and deadly else ""
+    return _brief(els, note)
+
+
+@mcp.tool()
+def add_liquid_fall(center: list[float], facing: float, surface_z: float, bed_z: float, top_z: float, width: float = 256, kind: str = "lava",
+                    depth: float = 64, texture: str = "") -> str:
+    """Big fall of lava, slime or water: pours out of a hole in the rock and runs down a channel in the wall into a lake or pit below, with a
+    rounded lip, a swell at its foot, light and sound. For cave walls and facades that players see but can't walk up to: over an add_lake, or over the open
+    pit of add_hazard_pit. center = [x, y] on the wall (vertical there from bed_z to top_z), facing = where the wall looks (0 / 90 / 180 / 270),
+    surface_z = the fluid's surface, bed_z = its bed, top_z = the upper edge of the hole. Needs depth + 32 of rock behind the wall. texture = the
+    channel's rock (default: the wall's). Vary widths (128-640) and heights; 2-4 falls in view at most. add_liquid_wall is the small one behind bars for rooms."""
+    d = doc()
+    if kind not in detail.LIQUIDS:
+        raise ValueError(f"kind: {list(detail.LIQUIDS)}")
+    if facing % 90:
+        raise ValueError("facing is 0, 90, 180 or 270: a fall on a slanted wall gets corners off the grid (holes in the BSP)")
+    if not 96 <= width <= 768 or top_z - surface_z < 160 or not 48 <= depth <= 128:
+        raise ValueError("width is 96-768, the fall at least 160 high, depth 48-128")
+    w = _wall_at(center, facing)
+    sp = detail.Space(d)
+    P = np.array([w.at(u, s, z) for u in np.linspace(-width / 2 - 14, width / 2 + 14, 9) for z in np.linspace(surface_z + 12, top_z + 12, 9) for s in (-4, -depth - 28, 4)])
+    st = sp.state(P).reshape(-1, 3) == 1
+    if st[:, :2].any():
+        raise ValueError(f"needs {depth + 32:.0f} of solid rock behind the wall over the whole width and height (open at {P.reshape(-1, 3, 3)[st[:, :2].any(1)][0][0].round().tolist()})")
+    if not st[:, 2].all():
+        raise ValueError(f"something stands in front of the wall, or the wall isn't at `center` (solid at {P.reshape(-1, 3, 3)[~st[:, 2]][0][2].round().tolist()})")
+    return _brief(_put(detail.liquid_fall(w, bed_z, surface_z, top_z, width, kind, texture or _wall_texture_at(d, w.at(0, 0, (surface_z + top_z) / 2)), _tex_size, depth)))
 
 
 @mcp.tool()
@@ -1838,7 +1978,8 @@ def build_map(filename: str = "", lighting: bool = True, paths: str = "define", 
         res["problems"] = res.get("problems", []) + _lint(d) + unrbsp.walk_surface_problems(d, out) + unrbsp.missing_faces(d, out)
         res["problems"] += unrbsp.portal_faces(out)
         if not getattr(d, "base", None):
-            res["problems"] += tight.problems(out, [(e.params["location"], e.params["size"]) for e in d.elements if e.kind == "mover"])
+            res["problems"] += tight.problems(out, [(e.params["location"], e.params["size"]) for e in d.elements if e.kind == "mover"],
+                                             [(e.params["pit_bounds"], e.params["pit_top"]) for e in d.elements if e.kind == "zone" and e.params.get("pit_bounds") and e.params.get("pit_top") is not None])
         if not getattr(d, "base", None):
             res["problems"] += render3d.invisible_solid(d, out)
         try:
@@ -2503,6 +2644,24 @@ def _fresh_sky(theme: str) -> str:
             for u in set(re.findall(r'"sky_design": "(\w+)"', f.read_text(encoding="utf-8"))) & set(n):
                 n[u] += 12 - k
     return min(fit, key=lambda q: n[q])
+
+
+def _place_of(d: MapDoc, x: float, y: float, z: float) -> str:
+    """Kind of place for a pad: the map's theme, narrowed down by its textures and the floor under the pad."""
+    floor = (detail.floor_texture(d, x, y, z) or "").lower()
+    if floor.startswith("genearth.") or re.search(r"rok|rock|dirt|mud|sand|cave", floor):
+        return "cave"
+    theme, pack = detail.theme_of(d)["name"], {t.split(".")[0].lower() for t in (floor, d.default_texture or "")}
+    if theme == "ancient":
+        return "castle" if pack & {"castle1", "castle3", "castle", "nalicast", "shanechurch"} else "ancient"
+    if theme == "industrial":
+        return "city" if pack & {"city", "slums", "decayeds", "noxxpack", "jwsky"} else "industrial"
+    return "alien" if theme == "alien" else "futuristic"
+
+
+def _fresh_pad(d: MapDoc, x: float, y: float, z: float, place: str, targeted: bool) -> str:
+    own = [(e.params.get("pad", ""), not e.params.get("keep_speed")) for e in d.elements if e.kind == "kicker"]
+    return pads.pick(place or _place_of(d, x, y, z), targeted, [p for w in _ways_up(10) for p in w["pads"]], own)
 
 
 def _fresh_lift(theme: str) -> str:
@@ -3573,7 +3732,7 @@ LIFT_SOUNDS = {"tech": {"Opening": "DoorsMod.General.mlift7start", "Opened": "Do
 @mcp.tool()
 def add_lift(min_xy: list[float], max_xy: list[float], floor_z: float, top_z: float, move_time: float = 0,
              stay_time: float = 1.0, texture: str = "", top_texture: str = "", sounds: bool = True, theme: str = "",
-             jump_to: float = 0, design: str = "") -> str:
+             jump_to: float = 0, design: str = "", reason: str = "") -> str:
     """Lift (Mover) that rises when a player steps on it, top at top_z when up, then it returns.
     design (empty = the one your latest projects used least; every map with the same lift looks generated):
       'plate'   framed deck 32 thick (Acrony, Nuance99)
@@ -3589,8 +3748,14 @@ def add_lift(min_xy: list[float], max_xy: list[float], floor_z: float, top_z: fl
     (Nuance99): give a lift-jump lift jump_to = the height of the ledge players reach by jumping off it on the way up; it
     needs open air up to there and a short stay_time (Nuance99: 0.3). 96-256 per side. Fast by default (about 800uu/s, at least
     0.4 s; Acrony: 446uu in 0.5 s) - slow lifts are death traps in InstaGib. Put it beside the ledge it serves. The walk
-    model of map_metrics uses it. Don't make a lift the only way to a flag."""
+    model of map_metrics uses it. Don't make a lift the only way to a flag.
+    Generated maps had lifts nearly everywhere (28 of 34; played maps 15 of 28): when most of your last maps have one, the first lift of a map needs
+    reason = what it does here that a ramp, planks, a drop or a bouncer (add_kicker) can't."""
     d = doc()
+    W = _ways_up()
+    if not reason and len(W) >= 3 and sum(w["lifts"] > 0 for w in W) > len(W) / 2 and not any(e.kind == "mover" for e in d.elements):
+        raise ValueError(f"{sum(w['lifts'] > 0 for w in W)} of your last {len(W)} maps have lifts (played maps: 15 of 28). Get up here with a ramp (add_walkway), planks, "
+                         "or a bouncer (add_kicker), or pass reason='...' saying what only a lift can do here")
     T = detail.theme_of(d, theme)
     c, s = _box_minmax([*min_xy, floor_z - 128], [*max_xy, floor_z])
     c, s = [c[0], c[1], floor_z + LIFT_RAISED - 16], [s[0], s[1], 32]
@@ -3692,7 +3857,7 @@ BATCHABLE = {
     f.__name__: f
     for f in (add_box, add_corridor, add_cylinder, add_prism, add_ramp, add_stairs, add_walkway, add_zone_portal, add_hazard_pit,
               add_zone, add_light, add_player_start, add_flag, add_flag_stage, add_flag_stand, add_tunnel, add_planks, add_force_field, add_wall_prop, add_prop, remove_elements, move_elements, update_element,
-              add_room, add_arc_corridor, add_window, add_puddle, add_liquid_wall, add_fountain, add_kicker, add_teleporter, add_door_frame,
+              add_room, add_arc_corridor, add_window, add_puddle, add_lake, add_liquid_fall, add_liquid_wall, add_fountain, add_kicker, add_teleporter, add_door_frame,
               add_stack, dress_room, add_light_fixture, add_pipe, add_ribs, add_relief, add_broken_bricks,
               add_grate_floor, add_low_platform, add_bridge, add_lift, join_ceiling, tint_base, add_team_emblem, shape_walls, add_alcove, add_wall_panel)
 }

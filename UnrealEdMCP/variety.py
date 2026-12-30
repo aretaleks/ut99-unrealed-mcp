@@ -25,7 +25,8 @@ def fingerprint(d: MapDoc) -> dict:
     ways = {"stairs": len(tun), "ramps": len(ramps), "lifts": sum(e.kind == "mover" for e in d.elements), "kickers": sum(e.kind == "kicker" for e in d.elements),
             "portals": sum(e.kind == "teleporter" and bool(e.params.get("url")) for e in d.elements),
             "planks": sum(group(p) == "Planks" for p in B), "force fields": sum(group(p) == "ForceField" for p in B)}
-    return {"flag stand": sorted(design), "lifts": sorted({f"{e.params.get('design') or 'plate'} {min(e.params['size'][:2]):.0f}x{max(e.params['size'][:2]):.0f}" for e in d.elements if e.kind == "mover"}),
+    kick = [e.params for e in d.elements if e.kind == "kicker"]
+    return {"flag stand": sorted(design), "bouncers": sorted({f"{k.get('pad') or 'old pad'} {'up' if k.get('keep_speed') else 'to a target'}" for k in kick}), "lifts": sorted({f"{e.params.get('design') or 'plate'} {min(e.params['size'][:2]):.0f}x{max(e.params['size'][:2]):.0f}" for e in d.elements if e.kind == "mover"}),
             "big shapes": sorted({p["design"] for p in B if group(p) == "Mass" and p.get("design")}), "sky": sorted({p.get("sky_design") or p.get("texture") for p in B if group(p) == "SkyBox" and p.get("csg") == "subtract"}), "team colour": d.accent or "belt", "theme": d.theme,
             "floor levels": [z for z, n in floors.most_common(5)], "ways up": {k: v for k, v in ways.items() if v},
             "stair widths": sorted({round(min(p["size"][:2])) for p in tun}), "room plans": dict(plans), "plain rectangles": stands.plain_rooms(d)["share"],
@@ -44,6 +45,8 @@ def compare(docs: dict[str, MapDoc]) -> dict:
         for v, n in c.most_common():
             if n > max(1, len(F) / 3) and key != "theme":
                 rep.append(f"{key}: {v} in {n} of {len(F)}")
+    if len(F) > 2 and sum("kickers" in f["ways up"] for f in F.values()) < len(F) / 3:
+        rep.append(f"ways up: bouncers on only {sum('kickers' in f['ways up'] for f in F.values())} of {len(F)} (played maps 17 of 28)")
     K = {n: s for n, d in docs.items() if (s := skeleton.measure(d))}
     N = list(K)
     pairs = sorted((round(skeleton.distance(K[a], K[b]), 2), a, b) for i, a in enumerate(N) for b in N[i + 1:])

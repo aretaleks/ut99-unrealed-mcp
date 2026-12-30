@@ -72,6 +72,19 @@ def slots_of(solid, lo, hi, levels, width: float) -> list[dict]:
         i = i[~at(70, P[i])]
         i = i[at(-4, P[i]) | at(-20, P[i]) | at(20, P[i])]
         free[i] = True
+        # a floor 28-44 higher is still walkable when a step leads up to it (CTF-Caldera's terrace, two steps of 16)
+        j = np.flatnonzero(~free)
+        j = j[at(28, P[j])]
+        j = j[~at(44, P[j])]
+        j = j[~at(86, P[j])]
+        step = np.zeros(len(P), bool)
+        step[i] = at(12, P[i])
+        if len(j) and step.any():
+            up = np.zeros(len(P), bool)
+            up[j] = True
+            lab = _label(up.reshape(len(gx), len(gy)))
+            near = _grow(step.reshape(lab.shape), 1.5)
+            free |= np.isin(lab, np.setdiff1d(np.unique(lab[near]), [0])).ravel()
         for x, y, n in slots(free.reshape(len(gx), len(gy)), width):
             out.append({"at": [round(gx[0] + x * CELL), round(gy[0] + y * CELL), round(z)], "area": round(n * CELL * CELL)})
     return out
@@ -133,14 +146,16 @@ def wedges(m, limit: float = 60, high: float = 96, side: float = 48) -> list[dic
     return out
 
 
-def problems(unr, lifts=()) -> list[str]:
+def problems(unr, lifts=(), pits=()) -> list[str]:
     """Build report: sharp corners and gaps too narrow to run through. Pool maps have some of both: WARN.
-    lifts: [(location, size)] - their recesses are empty in the BSP, but the plate fills them."""
+    lifts: [(location, size)] - their recesses are empty in the BSP, but the plate fills them.
+    pits: [(bounds, surface z)] - nobody runs on the bed of a lava pit or lake (rock columns in CTF-Caldera's lakes)."""
     import unrbsp
     m = unrbsp.world_model(unr)
     W = wedges(m, 50)
     out = [f"WARN: sharp corner ({w['angle']} deg) at {w['at']}: move the door off the chamfer, or make the chamfer smaller" for w in W[:8]]
     S = [s for s in slots_of_model(m, 192) if s["area"] >= 4000
-         and not any(abs(s["at"][0] - c[0]) < z[0] / 2 + 48 and abs(s["at"][1] - c[1]) < z[1] / 2 + 48 for c, z in lifts)]
+         and not any(abs(s["at"][0] - c[0]) < z[0] / 2 + 48 and abs(s["at"][1] - c[1]) < z[1] / 2 + 48 for c, z in lifts)
+         and not any(b[0][0] <= s["at"][0] <= b[1][0] and b[0][1] <= s["at"][1] <= b[1][1] and s["at"][2] < top - 24 for b, top in pits)]
     out += [f"WARN: gap under 192 wide at {s['at']} ({s['area']} uu^2): widen it to 256+ (320 round pillars) or close it" for s in S[:8]]
     return out

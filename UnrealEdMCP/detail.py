@@ -1169,6 +1169,67 @@ def fountain(w: Wall, floor: float, z: float, width: float, kind: str, T: dict, 
     return out + [light(w.at(0, 72, floor + 72), 120, 12, hue, sat), sound(w.at(0, 48, floor + 40), snd, 24, 110)]
 
 
+def liquid_fall(w: Wall, z0: float, surface: float, top: float, width: float, kind: str, rock: str, tex_size, depth: float = 64) -> list[tuple]:
+    """Lava, slime or water pouring out of the rock and down a channel in the wall into a lake at `surface` (z0 = the lake's bed)."""
+    _surf, fall, snd, hue, sat = LIQUIDS[kind]
+    g, h, D = "LiquidFall", width / 2, depth
+    out = [w.panel([(-h, z0), (h, z0), (h, top), (-h, top)], 0, -D, "subtract", rock, g)]
+    # The body reaches 16 into the rock behind and beside the channel: no face of it lies in a plane of the carve
+    b0, lip = z0 - 16, top - 24
+    body = [(-D - 16, b0), (-D * .3, b0), (-D * .3, top - 88), (-D * .45, top - 48), (-D * .7, lip), (-D - 16, lip)]
+    foot = [(-D * .5, b0), (40, b0), (40, surface + 8), (16, surface + 28), (-D * .3 - 2, surface + 88), (-D * .5, surface + 88)]
+    k = tex_size(fall)[0] / 256
+    side = np.array([-w.n[1], w.n[0], 0.0])
+    for sec in (body, foot):
+        o = solid(loft([w.at(-h - 16, s, z) for s, z in sec], [w.at(h + 16, s, z) for s, z in sec]), "add", rock, g)
+        p = o[1]
+        mid, ref = np.array(p["location"], float), np.array(w.at(0, 0, surface), float)
+        tex = []
+        for q in p["polys"]:
+            Q = np.array(q, float) + mid
+            n = np.cross(Q[1] - Q[0], Q[2] - Q[0])
+            n /= np.linalg.norm(n)
+            out_ = float(n[:2] @ np.array(w.n[:2]))
+            if out_ < .05 and not (n[2] > .7 and abs(n @ side) < .1):  # back, sides and bed stay rock (all inside it)
+                tex.append({"texture": rock})
+                continue
+            up = np.cross(side, n)
+            up *= 1 if up[2] > 0 or (abs(up[2]) < 1e-6 and up[:2] @ np.array(w.n[:2]) < 0) else -1
+            # length along the flow from the surface, so the picture runs on over every bend
+            c = Q.mean(0)
+            a = min((r for r in Q), key=lambda r: r @ up)
+            s0 = float((a - ref)[:2] @ np.array(w.n[:2]))
+            i = min(range(len(sec)), key=lambda j: abs(sec[j][0] - s0) + abs(sec[j][1] - a[2]))
+            run, at = 0.0, 1
+            while at < i:
+                run += math.dist(sec[at], sec[at + 1])
+                at += 1
+            run += sec[1][1] - surface
+            org = a - up * run
+            org = org + side * float((ref - org) @ side)
+            tex.append({"texture": fall, "flags": PF_UNLIT | PF_AUTOVPAN, "origin": (org - mid).tolist(), "u": (side * k).tolist(), "v": (up * k).tolist(), "pan": [0, 0]})
+        p["polytex"] = tex
+        out.append(o)
+    # Rock hangs over both upper corners and boulders lie at the foot: without them the fall is an orange rectangle (CTF-Caldera)
+    H, rng = top - surface, random.Random(round(width * 7 + top * 3 + w.mid[0] + w.mid[1] * 5))
+    lean = rng.choice((-1, 1))
+    grid = lambda v: round(v / 8) * 8  # noqa: E731
+    for side_, a_, b_ in ((lean, .5, .34), (-lean, .3, .2)):
+        P = [(side_ * (h + 24), top + 24), (side_ * grid(h - width * a_), top + 24), (side_ * (h + 24), grid(top - H * b_ - 16))]
+        out.append(w.panel(P, -12, 28, "semisolid", rock, g))
+    for side_, r in ((lean, 40), (-lean, 28)):
+        q = [(side_ * h + x * r, 20 + y * r * .7) for x, y in ((-1, -.5), (-.5, -1), (.5, -1), (1, -.5), (1, .5), (.5, 1), (-.5, 1), (-1, .5))]
+        t = surface + r * .7
+        foot_, head = ([w.at(side_ * h + (u - side_ * h) * f, 20 + (v - 20) * f, z) for u, v in q] for f, z in ((1.25, z0 - 16), (.6, t)))
+        out.append(solid(loft(foot_, head), "add", rock, g))
+    n = max(1, round(width / 384))
+    for i in range(n):
+        u = -h + width * (i + .5) / n
+        for f in ((.15, .5, .85) if top - surface > 320 else (.25, .75)):
+            out.append(light(w.at(u, 72, surface + (top - surface) * f), 190, 22, hue, sat))
+    return out + [sound(w.at(0, 48, surface + 48), snd, 48, 120)]
+
+
 def wall_panel(w: Wall, u: float, z: float, width: float, height: float, tex: str, glows: bool, T: dict, tex_size,
                hue: int = 160, saturation: int = 120, team=None) -> list[tuple]:
     """Framed picture on a wall (screen, gauges, vent, mask, stained glass), its texture fitted once."""

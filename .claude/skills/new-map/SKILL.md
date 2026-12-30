@@ -13,7 +13,7 @@ Arguments: `$ARGUMENTS`. The first word is the map name (prefix `CTF-` if missin
 ## 1. Brief
 - **Style reference** ("like Klondike"): run `extract_layout("<reference map>")` and `layout_image("<reference map>")`. Take its scale, flag distance, number of levels, route count and symmetry as targets. Never copy the layout: the new map should *play* in that style, not *be* that map.
 - **Skeleton, before anything else:** run `skeleton_plan()` and take one that differs from your last maps (unless the brief names one). Write a height for every room, and say in the report which skeleton it is.
-- **Shape language, one line each before drawing:** ramps, stairs or a mix (climbs to hollow decks and two-flight climbs: `add_walkway`); the plan of every big room (not rectangles); the one or two `add_mass` kinds; the lift design and size; the shape of the middle and of the flag stand; the sky, or none. None of them as on your last maps. Alien or futuristic: study `DM-Deck16][` first (`layout_image`, `render_view(path=...)`).
+- **Shape language, one line each before drawing:** ramps, stairs or a mix (climbs to hollow decks and two-flight climbs: `add_walkway`); the plan of every big room (not rectangles); the one or two `add_mass` kinds; the ways up (lift only with a reason; bouncers with a target or straight up); the shape of the middle and of the flag stand; the sky, or none. None of them as on your last maps. Alien or futuristic: study `DM-Deck16][` first (`layout_image`, `render_view(path=...)`).
 - **Size:**
   - small: flag distance about 4,000uu (Duku-like);
   - medium: about 5,500uu (Klondike);
@@ -30,6 +30,7 @@ Arguments: `$ARGUMENTS`. The first word is the map name (prefix `CTF-` if missin
   Place props where they don't block routes or create hiding spots; rotate180 symmetry keeps sign text readable.
 - **Theme:** pick one coherent texture set with `list_texture_packages` / `list_textures`. Stock packages only, unless the user names custom ones.
 - **Features:** map them to the design skill's tools:
+  - ways up: another mix than on the last maps (`new_map` reports it): no lift by default, bouncers on more than half of the maps, some with a target, some that only throw up (`keep_speed=True`), pads left to `add_kicker` or named by `place`;
   - kickers: `add_kicker`; portals only if they fit the map, 1 per base, to a level right above: `add_teleporter`;
   - fluids to see and hear, if the style allows: `add_grate_floor(liquid=...)`, `add_liquid_wall`, `add_fountain`;
   - hazards: `add_hazard_pit`, punishers only;

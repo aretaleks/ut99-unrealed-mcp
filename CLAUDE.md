@@ -27,6 +27,7 @@ Guidance for Claude Code sessions in this repository: an MCP server (`unrealed`)
   | `walkways.py` | Ramps, slab walkways, and the checks on ramps |
   | `faults.py` / `floors.py` | Blocked passages, covered openings, bare walls, hazard pits / jagged platform edges |
   | `propkit.py` | More floor and wall props |
+  | `pads.py` | Bouncer pads by kind of place and by the way they throw |
   | `variety.py` | Compares maps with each other |
   | `skeleton.py` | How a map is put together: height profile, lanes, stacked floors; plans to choose from |
   | `tops.py` | Structure between wall and ceiling: frames, braces, attics, jetties; measures it on built maps |
