@@ -14,6 +14,9 @@ import random
 from dataclasses import dataclass, field, asdict
 from typing import Any
 
+import texpkg
+import ucc
+
 # --- Poly flags (Engine/Inc/UnObjBas.h, EPolyFlags) -------------------------------------
 PF_INVISIBLE = 0x00000001
 PF_MASKED = 0x00000002
@@ -648,7 +651,7 @@ class MapDoc:
                 o, u, v, pan = poly.mapping
             hdr = "          Begin Polygon"
             if poly.texture:
-                hdr += f" Texture={poly.texture.split('.')[-1]}"
+                hdr += f" Texture={texpkg.full_name(ucc.GAME_DIR, ucc.WORK, poly.texture)}"
             if poly.flags:
                 hdr += f" Flags={poly.flags}"
             lines.append(hdr)

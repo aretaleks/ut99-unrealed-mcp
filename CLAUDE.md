@@ -77,6 +77,7 @@ The user (an experienced iCTF player) plays generated maps and reports what's wr
   - polygons hold at most 16 vertices;
   - `MAP IMPORTADD` doesn't zone actors;
   - load the original map before `MAP IMPORT` to keep its embedded objects;
+  - packages share texture names (`UT.woodf2`, `ShaneChurch.Woodf2`): T3D polygons need the full `Package.Group.Name`, or the engine takes any loaded one;
   - texture vectors transform with the inverse transpose;
   - UE1 is left-handed (unmirrored when U × V points along the visible normal);
   - FlagBase stands at floor + 64;

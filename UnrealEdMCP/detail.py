@@ -100,6 +100,7 @@ TEAM_PAIRS = [("SGTech1.Pillars.SG_pillarCROSSr", "SGTech1.Pillars.SG_pillarCROS
               ("Ancient.Base.A_bs3", "Ancient.Base.A_bs6"),  # plain red / blue stone
               *((f"Coret_FX.Walls.A_Wal2{k}", f"Coret_FX.Walls.A_Wal1{k}") for k in ("", "a", "b", "crk", "d", "e", "f")),
               ("Coret_FX.Walls.APanel2", "Coret_FX.Walls.APanel1"), ("Coret_FX.Walls.APanel_b", "Coret_FX.Walls.APanel_a"),
+              ("UTcrypt.Light.redxlamp13", "UTcrypt.Light.bluxlamp13"),  # CTF-Rune's lamps
               ("UTtech2.Deco.ralScrn1", "UTtech2.Deco.ralScrn2")]
 _SWAP = {a.lower(): b for p in TEAM_PAIRS for a, b in (p, p[::-1])}
 # What a theme's roles become in a team's base (red version). emblem = wall panel with the team's symbol.
@@ -1502,7 +1503,8 @@ def _up_the_shaft(sp, q, u, vz: float, top: float, body) -> list | None:
     """A pad at the bottom of a shaft (CTF-Caldera): players slide up its wall and steer over the edge. Landing, or None when this is no shaft
     (walls on 3+ sides within 160), they don't come out of it, or can't steer onto the floor. Steering: 400 uu/s^2, UT allows about 700."""
     D = [(math.cos(a), math.sin(a)) for a in np.arange(8) * math.pi / 4]
-    wall = [any((sp.state(np.array([[q[0] + c * r, q[1] + n * r, q[2]] for r in range(24, 161, 8)])) != OPEN)) for c, n in D[::2]]
+    # at the head too: that is what meets a shaft that starts above the pad, in the ceiling of a passage (CTF-Glyph)
+    wall = [bool((sp.state(np.array([[q[0] + c * r, q[1] + n * r, q[2] + z] for r in range(24, 161, 8) for z in (0, 38)])) != OPEN).any()) for c, n in D[::2]]
     if vz <= 0 or sum(wall) < 3:
         return None
     p, w = np.array(q, float), 0.0

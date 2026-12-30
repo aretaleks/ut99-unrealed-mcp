@@ -225,11 +225,28 @@ def package_textures(path: Path, work: Path) -> dict[str, list[int]]:
     return tex
 
 
+_full: dict[tuple[str, str], str] = {}
+
+
+def full_name(game_dir: Path, work: Path, name: str) -> str:
+    """'Package.Group.Name' as the package spells it, for a brush polygon in T3D. With the bare object name the engine takes any loaded texture
+    of that name: UT.woodf2 became ShaneChurch.Woodf2 (CTF-Glyph). Bare name when the texture isn't in a package file (embedded in the map)."""
+    key = (str(game_dir), name.lower())
+    if key not in _full:
+        pkg, _, rest = name.partition(".")
+        short = name.split(".")[-1]
+        f = _find(game_dir, pkg) if rest else None
+        hits = [t for t in package_textures(f, work) if t.split(".")[-1].lower() == short.lower()] if f and f.suffix.lower() != ".unr" else []
+        _full[key] = next((t for t in hits if t.lower() == name.lower()), hits[0] if hits else short)
+    return _full[key]
+
+
 class TextureSizes:
     """Resolve texture names as they appear in T3D (bare object name) to [USize, VSize]."""
 
     def __init__(self, game_dir: Path, work: Path, packages: set[str] = frozenset(), map_file: Path | None = None):
         self.by_name: dict[str, list[int]] = {}
+        self.by_pkg: dict[tuple[str, str], list[int]] = {}  # packages share names: UT.woodf2, ShaneChurch.Woodf2
         self.full: dict[str, str] = {}
         self.missing: set[str] = set()
         pk = {p.lower() for p in packages}
@@ -250,12 +267,14 @@ class TextureSizes:
                 continue
             for full, sz in package_textures(f, work).items():
                 nm = full.split(".")[-1].lower()
+                self.by_pkg[p, nm] = sz
                 want = self.full.get(nm)
                 if want is None or want.lower() == full.lower() or nm not in self.by_name:
                     self.by_name[nm] = sz
 
     def size(self, name: str) -> list[int] | None:
-        return self.by_name.get((name or "").split(".")[-1].lower())
+        p = (name or "").lower().split(".")
+        return self.by_pkg.get((p[0], p[-1])) or self.by_name.get(p[-1])
 
 
 def _find(game_dir: Path, pkg: str) -> Path | None:

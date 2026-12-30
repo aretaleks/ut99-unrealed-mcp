@@ -1731,13 +1731,16 @@ def mirror_map(mode: str = "mirror_x", center: list[float] | None = None, ids: l
         raise ValueError("mode must be mirror_x, mirror_y or rotate180")
     src = [e for e in d.elements if ids is None or e.id in ids]
     added, skipped = [], []
-    present = {(x.kind, _canon_params(x.params)) for x in d.elements}
+
+    def canon(kind, p):  # a pad that only throws up has no direction: `target` just names a ledge (CTF-Glyph: the pad in the middle was doubled)
+        return kind, _canon_params({k: v for k, v in p.items() if k != "target"} if kind == "kicker" and p.get("keep_speed") else p)
+    present = {canon(x.kind, x.params) for x in d.elements}
     for e in src:
         np_ = _mirror_params(e.params, mode, c)
         same = _mirror_params(e.params, mode, c, colours=False)
         same.update({k: e.params[k] for k in ("team",) if k in e.params and e.kind in ("light", "zone")})
         # maps onto itself (whatever its team colour), or its mirror copy already exists
-        if (e.kind, _canon_params(np_)) in present or (e.kind, _canon_params(same)) in present:
+        if canon(e.kind, np_) in present or canon(e.kind, same) in present:
             skipped.append(e.id)
             continue
         if e.kind == "flag" and any(x.kind == "flag" and int(x.params.get("team", 0)) == np_["team"] for x in d.elements):
