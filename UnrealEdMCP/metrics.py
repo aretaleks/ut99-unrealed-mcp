@@ -57,6 +57,7 @@ class Walk:
         # per column: sorted list of standable z
         xs, ys, zs = np.nonzero(st)
         self.cols: dict[tuple[int, int], list[int]] = {}
+        self._near: dict = {}
         for x, y, z in zip(xs.tolist(), ys.tolist(), zs.tolist()):
             self.cols.setdefault((x, y), []).append(z)
 
@@ -84,8 +85,8 @@ class Walk:
             if t:
                 by_tag.setdefault(t.lower(), []).append(a)
 
-        def link(src, dst, cost_uu, what, below=8):
-            a, b = self.nearest(src), self.nearest(dst, below=below)
+        def link(src, dst, cost_uu, what, below=8, reach=3):
+            a, b = self.nearest(src, reach=reach), self.nearest(dst, below=below, reach=reach)
             if a and b and a != b:
                 self.extra.setdefault(a, []).append((b, cost_uu / self.v.r))
                 return True
@@ -130,12 +131,14 @@ class Walk:
                 continue
             lo, hi = np.array(pr["bbox"][0]), np.array(pr["bbox"][1])
             c = (lo + hi) / 2
+            # the deck beside a big platform lies further from its centre than 96 (Anfractuous: 300 x 332)
+            reach = max(3, math.ceil(max(hi[0] - lo[0], hi[1] - lo[1]) / 2 / self.v.r) + 1)
             stops = [np.array([c[0] + k[0], c[1] + k[1], hi[2] + k[2] + 40]) for k in pr["keys"]]
             for i in range(len(stops) - 1):
                 if abs(stops[i + 1][2] - stops[i][2]) < 48:
                     continue  # doors / horizontal movers: geometry already open
                 for s0, s1 in ((stops[i], stops[i + 1]), (stops[i + 1], stops[i])):
-                    if link(s0, s1, np.linalg.norm(s1 - s0) + 128, "mover lift", below=1):
+                    if link(s0, s1, np.linalg.norm(s1 - s0) + 128, "mover lift", below=1, reach=reach):
                         n["mover_lift"] += 1
         self.movement = n
         return notes
@@ -195,13 +198,13 @@ class Walk:
         return [(c[0] + dx, c[1] + dy, z) for dx in range(-rad, rad + 1) for dy in range(-rad, rad + 1)
                 for z in self.cols.get((c[0] + dx, c[1] + dy), ()) if abs(z - c[2]) <= dz_cells]
 
-    def nearest(self, p, below: int = 1) -> tuple[int, int, int] | None:
+    def nearest(self, p, below: int = 1, reach: int = 3) -> tuple[int, int, int] | None:
         c = self.v.cell_of(p)
         if c is None:
             return None
         best, bd = None, 1e9
-        for dx in range(-3, 4):
-            for dy in range(-3, 4):
+        for dx in range(-reach, reach + 1):
+            for dy in range(-reach, reach + 1):
                 for z in self.cols.get((c[0] + dx, c[1] + dy), []):
                     d = abs(dx) + abs(dy) + abs(z - c[2]) * 0.5
                     if c[2] - below - 3 <= z <= c[2] + 1 and d < bd:
@@ -209,24 +212,23 @@ class Walk:
         return best
 
     def neighbours(self, c):
-        x, y, z = c
-        for dx in (-1, 0, 1):
-            for dy in (-1, 0, 1):
-                if not dx and not dy:
-                    continue
-                col = self.cols.get((x + dx, y + dy))
-                if not col:
-                    continue
-                # highest standable cell reachable: z' <= z + CLIMB, and for drops the first floor below
-                cand = [zz for zz in col if zz <= z + self.climb]
-                if not cand:
-                    continue
-                zz = max(cand)
-                if zz < z - 1:  # dropping: need the path down to be open (it is, since we fall through open cells)
-                    pass
-                yield (x + dx, y + dy, zz), (1.4142 if dx and dy else 1.0)
-        for item in getattr(self, "extra", {}).get(c, ()):
-            yield item
+        """[(cell, cost)] one step away. The floor never changes after __init__, so each cell is worked out once: route searches
+        ask for the same cells hundreds of times (half of compute()'s time)."""
+        near = self._near.get(c)
+        if near is None:
+            x, y, z = c
+            near = []
+            for dx in (-1, 0, 1):
+                for dy in (-1, 0, 1):
+                    if not dx and not dy:
+                        continue
+                    # highest standable cell reachable: z' <= z + CLIMB, and for drops the first floor below
+                    cand = [zz for zz in self.cols.get((x + dx, y + dy), ()) if zz <= z + self.climb]
+                    if cand:
+                        near.append(((x + dx, y + dy, max(cand)), 1.4142 if dx and dy else 1.0))
+            self._near[c] = near
+        more = getattr(self, "extra", {}).get(c)  # kickers, lifts, portals: added later
+        return near + list(more) if more else near
 
     def dijkstra(self, src, blocked: set | None = None, target=None, limit: float | None = None):
         dist = {src: 0.0}

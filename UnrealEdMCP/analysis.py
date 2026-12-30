@@ -549,10 +549,10 @@ def coplanar_faces(doc: MapDoc, max_items: int = 20) -> dict:
     subs = [f for f in faces if f["csg"] == "subtract"]
     solids = [f for f in faces if f["csg"] in ("add", "semisolid")]
     out = []
+    s_lo, s_hi = (np.array([s[k] for s in subs]).reshape(-1, 3) for k in ("lo", "hi"))
     for a in solids:
-        for s in subs:
-            if (a["lo"] > s["hi"]).any() or (s["lo"] > a["hi"]).any():
-                continue
+        near = ~((a["lo"] > s_hi).any(1) | (s_lo > a["hi"]).any(1))  # all carves at once: pair by pair was half of the lint's time
+        for s in (subs[i] for i in np.flatnonzero(near)):
             if abs(abs(float(a["n"] @ s["n"])) - 1) > 1e-4 or abs(a["d"] - float(a["n"] @ s["P"][0])) > 0.5:
                 continue
             e1, e2 = _basis(a["n"])

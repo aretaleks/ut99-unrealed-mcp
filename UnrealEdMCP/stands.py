@@ -272,7 +272,8 @@ def tunnel(points, width: float, height: float, profile: str, texture: str, face
     """Carves between [x, y, floor z] points, mitred at the bends. A piece may slope only where the tunnel runs straight on."""
     sec = section(profile, width, height)
     ring = [[(*(p[:2] + m * k * s), p[2] + zz) for s, zz in sec] for p, m, k in walkways.rings(points, width)]
-    return [solid(loft(a, b), "subtract", texture, group, face_textures=faces, tex_scale=1.0) for a, b in zip(ring, ring[1:])]
+    base = min(p[2] for p in points)  # one anchor for all pieces: a climb of 192 shifted the wall texture by half a tile where slope and level meet
+    return [solid(loft(a, b), "subtract", texture, group, face_textures=faces, tex_scale=1.0, wall_base=base) for a, b in zip(ring, ring[1:])]
 
 
 # ---------------------------------------------------------------- force fields (Klondike)

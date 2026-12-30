@@ -384,7 +384,7 @@ feel narrow in InstaGib.
 | Steep main ramp | Lengthen it to 30° or less (length ≥ 1.73 × height), or make it a narrow `route="bonus"` ramp next to a gentle main path. |
 | Ramp runs into a wall | Move or shorten it so 256uu of flat floor remains beyond the top and before the bottom, or turn it 90° along the wall. |
 | Not enough light | Add lights until there are ≥ 12 per M uu² of floor, evenly, including corridors and ramps. |
-| Texture seams or corner steps (`check_textures`) | Usually a manual `tex_scale` that isn't a power of two, or mixed scales on touching faces. Use 0.5, 1, 2 or 4, the same value for neighbours. |
+| Texture seams or corner steps (`check_textures`) | Usually a manual `tex_scale` that isn't a power of two, or mixed scales on touching faces. Use 0.5, 1, 2 or 4, the same value for neighbours. Rooms with the same brick on floors 192 apart: give both the same anchor, `update_element(id, {"wall_base": z})`. A door that ends in the plane of the room's side wall: move it 16+ in. |
 | Fake-stairs ramp missing from the built BSP / stair step is a hole (build problems) | Make the steps under the ramp `csg="add"` (`update_element`, or rebuild the flight with `add_stairs`) and build again. |
 | Look: relief too low, ceilings flat, few textures | `dress_room` with different ceilings and wall parts per room, `add_ribs`, `add_pipe`, door frames. |
 | Look: walls flat, no bays and jogs | `shape_walls` with different patterns, `add_alcove`, uneven `corners`, `batter` / `corbel` / `cant`. |
