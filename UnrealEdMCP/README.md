@@ -17,8 +17,10 @@ meant for InstaGib.
 - `examples/`: the reviewed generated maps and their expected check results (`research/regression.py`)
 - `review.py`: read-only audit of existing maps (`review_map`)
 - `patch.py`: patch mode, editing existing maps (`open_existing_map`) with verification against the original
+- `rescale.py`: scales the plan of an exported map (x and y separately, heights stay); a module, not an MCP tool
 - `texalign.py` / `texpkg.py`: texture alignment check (`check_textures`) and texture sizes read from packages
 - `unrbsp.py`: reads the world BSP of a built `.unr`; `build_map` traces every ramp and stair step in it
+- `bspcheck.py`: the BSP gate of `build_map`: finds black holes, missing collision and untextured faces in the built `.unr`, repairs the holes, and says whether the map is ready (`repair_bsp`)
 - `projects/*.json`: map projects (the source of truth; edits save automatically)
 - `output/*.t3d`: exported T3D files
 

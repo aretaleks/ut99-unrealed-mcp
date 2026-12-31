@@ -220,7 +220,7 @@ class PatchProject:
                     poly.flags |= CSG_FLAGS.get(csg, 0)
                 lines = MapDoc._brush_t3d(f"PatchBrush{e.id}", f"PatchModel{e.id}", CSG[csg],
                                           CSG_FLAGS.get(csg, 0) | e.params.get("poly_flags", 0), loc, polys,
-                                          e.params.get("group", ""), e.params.get("tex_scale", 1.0))
+                                          e.params.get("group", ""), e.params.get("tex_scale", 1.0), e.params.get("wall_base"))
                 txt = "\n".join(lines) + "\n"
                 (portals if e.params.get("poly_flags", 0) & PF_PORTAL else brushes).append(txt)
             else:
@@ -270,7 +270,10 @@ class PatchProject:
         return d
 
     def packages(self) -> set[str]:
-        return self.overlay.texture_packages()
+        """Packages to load for a build. Loading the source map brings its own; the base text names a package only where
+        geometry was added to it (rescale, scripts): without loading it, those faces come out with no texture."""
+        named = {p for b in self.base()[1] if b["cls"] == "Brush" for p in re.findall(r"Texture=(\w+)\.", b["text"])}
+        return self.overlay.texture_packages() | {p for p in named if ucc.find_package(p)}
 
     def edit_boxes(self, pad: float = 96.0) -> list[tuple[np.ndarray, np.ndarray]]:
         """Regions whose geometry may legitimately differ from the original."""
@@ -326,6 +329,8 @@ def _inherit(polys, loc, csg: str, faces: list[dict], keep_texture: bool = False
     original face with the same texture (or keep the generator mapping if there is none)."""
     loc = np.array(loc, float)
     for poly in polys:
+        if poly.mapping and poly.texture:  # copied piece (lamp, prop) with its own texture and alignment: leave it alone
+            continue
         V = np.array(poly.verts, float) + loc
         n = np.array(poly_normal([tuple(v) for v in V]))
         nv = -n if csg == "subtract" else n

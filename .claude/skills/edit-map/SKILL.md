@@ -33,6 +33,7 @@ Arguments: `$ARGUMENTS`. The first word is the map. The rest describes the chang
 Run `build_map()`. It verifies against the author's own build first.
 - **If it stops:** read `zones_vs_original`, `new_build_problems` and `geometry_error_list`. Correct the edit, then build again.
 - `accept_issues=True` only with the user's agreement.
+- The report must start with `"ready": true`. If it says `NOT READY`, fix the BSP faults it lists and build again; don't hand the map over before. If the user rebuilds it in UnrealEd, run `repair_bsp` afterwards.
 - `check_textures()` must show no new seams.
 
 ## 4. Report

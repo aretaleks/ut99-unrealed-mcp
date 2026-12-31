@@ -16,6 +16,7 @@ from typing import Callable, Iterator
 
 import numpy as np
 
+import bspcheck
 import detail
 import render3d
 import texalign
@@ -46,7 +47,9 @@ def verify(doc: MapDoc) -> dict:
     # the probe points are 64+ apart: the dense checks see invisible solid and lost polygons between them
     bad = [p for p in render3d.invisible_solid(doc, ucc.WORK / "verify.unr", max_items=50)
            + unrbsp.missing_faces(doc, ucc.WORK / "verify.unr", max_items=50)
-           + unrbsp.portal_faces(ucc.WORK / "verify.unr") if p.startswith("FAIL")]
+           + unrbsp.portal_faces(ucc.WORK / "verify.unr")
+           + [x for x in bspcheck.check(ucc.WORK / "verify.unr") if "black hole" not in x]  # those are repaired in the final file
+           if p.startswith("FAIL")]
     cmp["score"] += 5 * len(bad)
     cmp["issues"] += bad[:6]
     cmp.update(ok=True, dense=len(bad), dense_issues=bad, design=design, engine_log=res.get("log"), vox=vox)

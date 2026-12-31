@@ -16,8 +16,10 @@ Guidance for Claude Code sessions in this repository: an MCP server (`unrealed`)
   | `metrics.py` + `rules.py` | Gameplay measurements and PASS/WARN/FAIL checks |
   | `texalign.py` / `texpkg.py` | Texture alignment, texture sizes from packages |
   | `unrbsp.py` | World BSP of a built `.unr`: point tests, ramp/step traces after builds |
+  | `bspcheck.py` | BSP gate: black holes (repaired), missing collision, untextured faces; decides whether a map is ready |
   | `tight.py` | Narrow gaps and sharp corners of a built `.unr` |
   | `patch.py` | Editing existing maps |
+  | `rescale.py` | Scales the plan of an existing map (heights stay) |
   | `review.py` | Audit of existing maps |
   | `layout.py` | Layout spec and floor images |
   | `assets.py` | Reusable props of existing maps |
@@ -60,6 +62,7 @@ The user (an experienced iCTF player) plays generated maps and reports what's wr
 ## Hard rules
 - **Never modify the user's play install** (`../UTv469_d3d9_madteta_latest`): copy maps out, read-only. Never overwrite an original map. Patch and remake output always gets a new name.
 - **Commit and push only when the user asks.** End commit messages with the Co-Authored-By line from the session instructions. The repo is public, so check staged files for personal paths before committing. The user's direct pushes to `main` bypass its branch protection, which is expected; others go through pull requests.
+- **A map is ready only when `build_map` says `"ready": true`.** Never hand over a map with a BSP fault. After changes to `bspcheck.py` or the build, run `python research/bsp_gate.py`.
 - **No new Python dependencies** without discussion (see CONTRIBUTING.md). Currently: `mcp>=1.2,<2` (2.x fails here), pillow, numpy.
 - In `server.py`, **import heavy modules (numpy etc.) at module level**. A lazy import inside a tool hangs the stdio MCP server.
 - **Launch UCC with `stdin=DEVNULL`** (as `ucc._run` does). With the MCP server's stdio pipe as stdin, some rebuilds block until they time out.
@@ -84,5 +87,6 @@ The user (an experienced iCTF player) plays generated maps and reports what's wr
   - a sloped brush whose top ends in a knife edge exactly on the floor leaves holes in the BSP: let the slope run on 16 below the floor (`walkways.ramp`), so there is no step either;
   - a zone portal exactly on the end edge of a stair's ramp lets the two zones merge;
   - a zone portal in the plane of a visible face (stair riser) can make it black in the game; the polygon is still in the BSP, so BSP checks and `render3d` show it as fine;
+  - the BSP rebuild can leave a branch's render box empty: the game then never draws it (black hole), although all polygons are there. `bspcheck.repair` fixes the file, and a rebuild in UnrealEd brings the hole back;
   - a semisolid fake ramp over semisolid steps vanishes from the BSP: steps under it must be solid adds (Duku). To see what the engine really built, trace the BSP with `unrbsp.py`.
 - **Checking a fix visually:** `render3d.view` / the `render_view` tool draws a built map with textures (no shadows, meshes, movers or sky), good enough for missing polygons, alignment and the general look. For the rest, ask the user to look in-game or in UnrealEd at specific coordinates when a fix is visual (textures, missing polygons). The sky only renders in-game: UnrealEd's 3D view draws sky faces with their own texture, so ask which one a screenshot is from.

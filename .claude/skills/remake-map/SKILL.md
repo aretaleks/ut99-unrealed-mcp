@@ -56,7 +56,7 @@ Ask the user to confirm or adjust (AskUserQuestion with the main choices). Don't
    - the flag, spawns, zones (reuse the original's zone names), lights.
    - **props:** `add_asset` at matching spots, kept off the routes.
 4. Mid on the symmetry plane, then `mirror_map(<symmetry type>, center=<symmetry centre>)`.
-5. `preview`, `analyze_map`, `build_map`.
+5. `preview`, `analyze_map`, `build_map`. The report must start with `"ready": true`. If it says `NOT READY`, fix the BSP faults it lists and build again; don't hand the map over before. If the user rebuilds it in UnrealEd, run `repair_bsp` afterwards.
 
 ## 4. Compare with the original
 - `layout_image()` of the remake next to `layout_image("<map>")`. Rooms, heights and connections should line up, apart from the agreed changes.

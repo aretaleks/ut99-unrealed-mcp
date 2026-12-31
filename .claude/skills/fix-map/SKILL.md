@@ -49,6 +49,7 @@ Run `build_map()`.
   - "new_geometry_errors" means the BSP didn't build the edit as designed.
 
   Undo or correct the edit that caused it (`restore_actors`), then build again. Pass `accept_issues=True` only if the user agrees after you've explained the issue.
+- The report must start with `"ready": true`. If it says `NOT READY`, fix the BSP faults it lists and build again; don't hand the map over before. If the user rebuilds it in UnrealEd, run `repair_bsp` afterwards.
 - **Intended changes are not errors:** actors moving into a zone you just fixed show under `zones_fixed` / `actors_now_in_fixed_zones`.
 
 ## 5. Report

@@ -34,6 +34,7 @@ Rules are tagged by where they come from:
     - 73% of spawns look down a walkable path toward the enemy flag, and only 3% look back;
     - 66% use 45° multiples.
   - `orient_spawns()` sets every facing from the actual layout. Run it after `mirror_map`, and again after moving spawns.
+- **[suggestion]** (CTF-Complex) Never on or right beside a lift, on a kicker, under a plank or on a ramp. The spawn checks don't test this: look at the spot.
 - **[community]** No direct line of sight between enemy spawns: it means instant spawn kills both ways. **[data]** Only 6.5% of pool spawns can see an enemy spawn. Fix by placement (move, or screen with cover); facing can't fix it.
 
 **From the CTF-Tenement review** (a DOM map rebuilt as CTF):
@@ -65,6 +66,7 @@ Rules are tagged by where they come from:
 - **[community]** Prefer open spaces to zig-zag or narrow corridors, but a map that's too large is also bad.
   - **[data]** Disliked maps have 43–53% "narrow spots"; liked maps have 16–32%.
 - **[community]** Avoid too many levels or stories. Where elevation exists, players must be able to reach it quickly from any part of the map: ramps, stairs or kickers within a few hundred uu.
+- **[community]** (CTF-Complex-ED2) **More routes don't fix a map that's already busy.** Two walkways, a bridge and extra passages made it chaotic, with too many ramps. Take a level away instead: one distinct middle, easy access everywhere, and side ways into the base that can't be seen from the middle.
 - **[community]** Avoid very long straight lines of sight. Players don't like being sniped across the map. Break long axes with cover, bends, height changes and pillars.
 - **[community]** **Players must never be able to shoot from base to base.** On CTF-Bastion you could look straight from the red flag room, through its door and the central corridor, into the blue flag room.
   - Never line up the flag-room door, the base gate, the midfield lane and the enemy gate on one axis.
@@ -135,6 +137,10 @@ Rules are tagged by where they come from:
   - `add_walkway(points, width, thickness)` builds decks, ramps and landings as one slab: use it for every climb to a hollow deck and every climb in two flights. Give it the thickness of the decks it joins.
   - **No step at the foot.** The slope runs into the floor. **[data]** The foot is flush on nearly every pool ramp.
   - **Get onto a ramp straight, not from the side.** 256 free floor before the foot and beyond the top, no wall right beside the entrance, no trench. **[data]** Pool median 300-1000 in front. DM-Deck16][: slabs 12-16 thick in the air, 22-25 degrees.
+- **[community]** (CTF-Complex) **A high climb in a small room: plank to crate, plank from the crate to the platform.** Narrow boards with gaps (wood or steel) keep it see-through and each flight under 30 degrees. One crate, both planks in one straight line, no turn on the crate; don't widen the room for it when it fits without.
+- **[community]** (CTF-Complex) **A side passage hidden from the middle must not be closed in.** Wide door (400+), a window into the next room, cut corners, no wall that only makes a corridor. Hiding it completely isn't worth a boxed-in passage. The window is for looking and shooting, not for climbing: opening under 78 high, framed like the map's doors, no ramp or deck edge crossing the view.
+- **[community]** (CTF-Complex-ED3) **New walls respect what they cross.** A pool, border strip or frame that a new wall cuts through looks broken: move it back so that it ends whole, with its border in between. A wall on a deck starts above the deck's edge trim. A frame that lost a piece is replaced, for example by a team banner.
+- **[community]** (CTF-Complex) **An added wall doesn't end abruptly:** run it into the next wall, no slit to look or shoot through.
 - **[community]** (Aerie, Foxkeep) **No jagged platform edges.** Decks that meet have the same width, or the narrower one runs into the middle of a straight edge. No square end on a diagonal edge with a corner hanging over: `add_walkway` and `add_bridge` push their ends in, and say when a corner still hangs out. Where a walkway meets a diagonal deck edge, make that edge exactly as long as the walkway is wide.
 - **[community]** Main passages never have steep ramps. Use `add_ramp(route="main")`, which allows at most 30° and should be 20–28°.
   - **[data]** In the pool, 20–30° is the bulk of the sloped floor on main routes: Acrony 77%, Duku 52%, Iztac 70%, Grudge 85%.
@@ -179,6 +185,7 @@ Rules are tagged by where they come from:
 - Aim for **12–15 lights per M uu²**. For an 18M uu² map that's about 220–270 lights.
   - Spread them evenly: every room, corridor, ramp and stair, with no dark corners. Brightness 150–220, radius 16–32, so there are many small lights rather than a few big ones.
   - Add zone ambient light (`ambient_brightness` 8–20) as a floor.
+  - **[community]** (CTF-Complex) Moving or removing a lit wall part takes its light along: measure that room again, and fill dark spots with a visible lamp of the map's own kind, not with a bare light.
 - Lighting is cheap to add with `batch`: place a grid of lights along every space.
 
 **Complexity**: the layout must not be too simple.
@@ -332,6 +339,7 @@ feel narrow in InstaGib.
    - `preview` (top / front / side): look for long straight axes and dead ends.
    - `analyze_map`: zoning must show exactly one zone actor per sealed region.
 6. `build_map`: verifies against the engine and auto-fixes zone bleeding and BSP errors. Tell the user about any fixes it applied.
+   **The map is ready only when the report starts with `"ready": true`.** Otherwise fix what `NOT READY` lists and build again; never hand over a map with a BSP fault.
    Its report includes a texture summary. A generated map must have **0 seams and 0 corner steps**; if not, run `check_textures` for locations and element ids.
    Problems inside prefabs copied with `add_asset` keep the source author's alignment; they are listed separately (`from_copied_assets`) and don't count against the target.
    **Look at it:** `render_view()` (contact sheet), then single views of the flag room, mid and a side room, next to the same kind of view of a reference map (`path=...`). Fix bare or repetitive rooms and the look checks that warn.
@@ -399,6 +407,7 @@ feel narrow in InstaGib.
 | Invisible solid (build problems) | A closed `nonsolid` brush near semisolid detail: make it semisolid, or an actor. |
 | Look: bases carry no team colour | `tint_base(team)`, `dress_room(team=…)`, `add_team_emblem`. |
 | Hole in the built BSP (build problems) | `build_map` first rebuilds the detail there last or first. If the hole stays, move or remove the brush the message names, or put its corners on a 4–8uu grid. No wall bay on a large diagonal corner. Hand-made tapered solids: scale both outlines by the same factor in x and y, or the sides aren't flat. A hand-made ramp must not end in a knife edge exactly on the floor: let the slope run on 16 below it (`add_stairs(style="ramp")`, `add_walkway` and `add_planks` do). |
+| Black hole / surface without a texture / solid without collision (`NOT READY`) | Black holes are repaired by `build_map`, or with `repair_bsp` after a rebuild in UnrealEd. Texture: full `Package.Group.Name` of an existing package. Collision: move or re-order the brush at that spot. |
 | Zone portal in the plane of a visible face (build problems) | `build_map` moves it when it can. Otherwise put the portal in the middle of the opening, away from steps and walls. |
 | Prop in the way (lint) | Move it to a corner no route crosses, or beside the door. |
 | Same sky as other maps (`compare_maps`) | `add_skybox` with another `design`, or no sky at all. |

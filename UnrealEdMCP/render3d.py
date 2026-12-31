@@ -16,6 +16,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw
 
+import bspcheck
 import detail
 import unrbsp
 from mapgen import (PF_FAKEBACKDROP, PF_INVISIBLE, PF_MASKED, PF_PORTAL, PF_TRANSLUCENT, PF_TWOSIDED, PF_UNLIT)
@@ -207,6 +208,22 @@ def _lights(pkg: Package) -> np.ndarray:
     return np.array(rows, np.float32).reshape(-1, 7)
 
 
+def _never_drawn(unr) -> set[int]:
+    """Nodes under an empty render box: the game never draws them, so pictures show the black hole players see."""
+    try:
+        w = bspcheck.World(unr)
+    except (ValueError, IndexError, struct.error):
+        return set()
+    out, st = set(), [(0, False)]
+    while st:
+        i, off = st.pop()
+        off = off or w.box[i] >= 0 and w.boxes[w.box[i]][0] > w.boxes[w.box[i]][3]
+        if off:
+            out.add(i)
+        st += [(j, off) for j in w.kids[i]]
+    return out
+
+
 class Scene:
     """World BSP of a built map with per-node arrays for fast culling."""
 
@@ -215,7 +232,8 @@ class Scene:
         self.model = m = unrbsp.world_model(unr)
         self.pkg = m.package
         self.lights = _lights(self.pkg)
-        nodes = [i for i in range(len(m.nodes)) if len(m.outline(i)) >= 3
+        skipped = _never_drawn(unr)
+        nodes = [i for i in range(len(m.nodes)) if len(m.outline(i)) >= 3 and i not in skipped
                  and not m.surf_flags[m.nodes[i][5]] & (PF_INVISIBLE | PF_PORTAL)]
         self.nodes = np.array(nodes, int)
         self.plane = np.array([m.nodes[i][:4] for i in nodes], float).reshape(-1, 4)

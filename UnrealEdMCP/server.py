@@ -23,6 +23,7 @@ from mcp.server.fastmcp import FastMCP, Image  # noqa: E402
 import ucc  # noqa: E402
 import analysis  # noqa: E402
 import autofix  # noqa: E402
+import bspcheck  # noqa: E402
 import metrics as mmetrics  # noqa: E402
 import pads
 import propkit
@@ -1399,7 +1400,7 @@ def add_kicker(x: float, y: float, floor_z: float, target: list[float], apex: fl
                      face_fit={fit: [width] + csz} if fit else {})
     if new:
         yaw = math.degrees(math.atan2(t0[1] - y, t0[0] - x))
-        sp, free = detail.Space(d), 0.0
+        sp, free = detail.Space(whole()), 0.0
         while free < 200 and (sp.state(np.array([[x + (free + 8) * math.cos(math.radians(yaw)), y + (free + 8) * math.sin(math.radians(yaw)), floor_z + h] for h in (-8, 24)])) == 1).tolist() == [False, True]:
             free += 8
         if new["shape"] == "shaft" and (sp.state(np.array([[x + i, y + j, floor_z - 40] for i in (-60, 0, 60) for j in (-60, 0, 60)])) == 1).any():
@@ -1427,14 +1428,15 @@ def add_kicker(x: float, y: float, floor_z: float, target: list[float], apex: fl
         els.append(d.add("light", location=[cx, cy, pad_top + 56], brightness=200, radius=6, hue=int(light_hue),
                          saturation=int(light_saturation)))
     h = math.hypot(*vel[:2])
-    f, note = detail.kick_flight(d, els[0]), ""
+    world = whole()  # patch mode: original + edits; the overlay alone is solid rock everywhere
+    f, note = detail.kick_flight(world, els[0]), ""
     if not keep_speed and h < KICK_SPEED:
         note += (f" WARNING: slower than running, an easy target: put the pad at least {KICK_SPEED * T:.0f} from the target, lower "
                  "apex, or keep_speed=True")
     if keep_speed:
-        bad = detail.pad_faults(d, els[0])
+        bad = detail.pad_faults(world, els[0])
         if bad:
-            fit = detail.pad_apexes(d, els[0])
+            fit = detail.pad_apexes(world, els[0])
             note += " WARNING: " + "; ".join(bad) + (f". These apex values work: {fit}" if fit else
                 ". No apex works for both speeds: a dodge flies half as far again, so make the ledge deeper, move the pad, or clear the way")
     elif not f["ok"]:
@@ -1973,18 +1975,20 @@ def build_map(filename: str = "", lighting: bool = True, paths: str = "define", 
         save()
         report["verification"]["applied_fixes_saved_to_project"] = applied
     t3d = OUTPUT / f"{STATE['name']}.t3d"
-    t3d.write_text(d.to_t3d(), encoding="ascii", errors="replace", newline="")
-    res = ucc.build(t3d, out, d.texture_packages(), light=lighting, paths=paths, bsp=d.bsp)
+    def final():
+        t3d.write_text(d.to_t3d(), encoding="ascii", errors="replace", newline="")
+        return ucc.build(t3d, out, d.texture_packages(), light=lighting, paths=paths, bsp=d.bsp)
+    res = _gated(final, out, d.bsp, lambda: unrbsp.walk_surface_problems(d, out) + unrbsp.missing_faces(d, out, max_items=50) + render3d.invisible_solid(d, out), auto_fix)
+    if res.get("bsp", {}).get("settings"):
+        save()
     res.pop("probe_results", None)
     if res.get("ok"):
         _built_registry(add=str(out))
-        res["problems"] = res.get("problems", []) + _lint(d) + unrbsp.walk_surface_problems(d, out) + unrbsp.missing_faces(d, out)
+        res["problems"] = res.get("problems", []) + _lint(d) + unrbsp.walk_surface_problems(d, out)
         res["problems"] += unrbsp.portal_faces(out)
         if not getattr(d, "base", None):
             res["problems"] += tight.problems(out, [(e.params["location"], e.params["size"]) for e in d.elements if e.kind == "mover"],
                                              [(e.params["pit_bounds"], e.params["pit_top"]) for e in d.elements if e.kind == "zone" and e.params.get("pit_bounds") and e.params.get("pit_top") is not None])
-        if not getattr(d, "base", None):
-            res["problems"] += render3d.invisible_solid(d, out)
         try:
             tx = texalign.check_mapdoc(d, ucc.GAME_DIR, ucc.WORK, max_items=100000)
             split = _split_asset_textures(d, tx)  # prefabs copied with add_asset keep their source's alignment
@@ -2002,7 +2006,82 @@ def build_map(filename: str = "", lighting: bool = True, paths: str = "define", 
         except Exception as ex:  # same for the look report
             res["look"] = {"error": str(ex)}
     report["final_build"] = res
-    return json.dumps(report, indent=1, default=str)
+    return json.dumps(_verdict(res, not vres["score"]) | report, indent=1, default=str)
+
+
+BSP_ALTERNATIVES = ({"balance": 50}, {"portal_bias": 100}, {"mode": "optimal"})
+
+
+def _gated(build, out: Path, bsp: dict, design_faults, retry: bool = True) -> dict:
+    """Build, then the BSP gate (bspcheck.gate + design_faults()). Faults that can't be repaired in the file: build again with
+    other BSP settings and keep the best. The build report gets "bsp": ready, repaired, faults, warnings."""
+    start, best, res = dict(bsp), None, {}
+    for alt in ({}, *(BSP_ALTERNATIVES if retry else ())):
+        bsp.clear()
+        bsp.update(start | alt)
+        res = build()
+        if not res.get("ok"):
+            break
+        res["bsp"] = g = bspcheck.gate(out, design_faults())
+        if best is None or len(g["faults"]) < best[0]:
+            best = (len(g["faults"]), alt)
+        if g["ready"]:
+            break
+    if best and best[1] != alt:  # the last try wasn't the best one
+        bsp.clear()
+        bsp.update(start | best[1])
+        res = build()
+        if res.get("ok"):
+            res["bsp"] = bspcheck.gate(out, design_faults())
+    if best and best[1] and res.get("ok"):
+        res["bsp"]["settings"] = best[1]
+    return res
+
+
+def _verdict(res: dict, verified: bool = True) -> dict:
+    """First line of a build report. A map with a BSP fault is never ready."""
+    g = res.get("bsp") or {"ready": False, "faults": ["no build"]}
+    if g["ready"] and verified:
+        return {"ready": True}
+    return {"ready": False, "NOT READY": g["faults"][:8] or ["the verification build left issues, see verification"]}
+
+
+def _patch_faults(pp, out: Path) -> list[str]:
+    """Design checks of a patched map, without the faults the author's own build already has at the same place."""
+    def faults(d, f):
+        return [x for x in unrbsp.missing_faces(d, f, max_items=50) + render3d.invisible_solid(d, f, max_items=50) if x.startswith("FAIL")]
+    mine = faults(pp.combined_doc(), out)
+    old = faults(pp.base_doc(), Path(pp.source)) if mine else []
+    if not old or len(old) > 12:  # a base that isn't the plain export of the source (a scaled plan) can't excuse anything
+        return mine
+
+    def at(x):
+        m = re.search(r"(?:at|around) \[([^\]]+)\]", x)
+        return np.array([float(v) for v in m.group(1).split(",")]) if m else np.full(3, np.nan)
+    return [x for x in mine if not any(np.abs(at(x) - at(o)).max() < 128 for o in old)]
+
+
+@mcp.tool()
+def repair_bsp(path: str, new_name: str = "") -> str:
+    """Check a built map for BSP faults the game shows as black holes or missing collision, and repair the black holes. Run it on a
+    map after 'Build All' in UnrealEd (a rebuild there makes the faulty data again), or on any map that shows a black area.
+    path: map name or file. Only maps this tool built are repaired in place; for others give new_name, the original stays as it is."""
+    src = _resolve_map(path)
+    if isinstance(src, str):
+        return src
+    if new_name:
+        out = (ucc.GAME_DIR / "Maps" / _safe_name(new_name.removesuffix(".unr"))).with_suffix(".unr")
+        if out.exists():
+            return f"{out} exists. Choose another name."
+        out.write_bytes(src.read_bytes())
+        _built_registry(add=str(out))
+    elif str(src.resolve()) in {str(Path(f).resolve()) for f in _built_registry()}:
+        out = src
+    else:
+        faults = bspcheck.check(src)
+        return json.dumps({"ready": not faults, "faults": faults, "warnings": bspcheck.warnings(bspcheck.World(src)),
+                           "note": "read only: pass new_name for a repaired copy"}, indent=1)
+    return json.dumps({"map": str(out)} | bspcheck.gate(out), indent=1)
 
 
 def _metrics_report(d: MapDoc, detail: bool) -> str:
@@ -2418,7 +2497,9 @@ def _build_patch(filename: str, lighting: bool, paths: str, overwrite: bool, acc
         report["stopped"] = ("The edits introduce problems (see verification). Fix them, or pass accept_issues=True "
                              "to build anyway.")
         return json.dumps(report, indent=1, default=str)
-    res = pmode.build(pp, out, light=lighting, paths=paths)
+    res = _gated(lambda: pmode.build(pp, out, light=lighting, paths=paths), out, pp.bsp, lambda: unrbsp.walk_surface_problems(STATE["doc"], out) + _patch_faults(pp, out))
+    if res.get("bsp", {}).get("settings"):
+        save()
     res.pop("probe_results", None)
     if res.get("ok"):
         _built_registry(add=str(out))
@@ -2431,7 +2512,7 @@ def _build_patch(filename: str, lighting: bool, paths: str, overwrite: bool, acc
         except Exception as ex:
             res["textures"] = {"error": str(ex)}
     report["final_build"] = res
-    return json.dumps(report, indent=1, default=str)
+    return json.dumps(_verdict(res, v["ok"]) | report, indent=1, default=str)
 
 
 def _export_existing(path: str) -> tuple[Path, Path | None] | str:

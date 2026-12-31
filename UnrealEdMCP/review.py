@@ -15,11 +15,13 @@ from __future__ import annotations
 
 import json
 import re
+import struct
 from pathlib import Path
 
 import numpy as np
 
 import analysis
+import bspcheck
 import metrics as mmetrics
 import rules
 import texalign
@@ -302,4 +304,16 @@ def review_file(t3d: Path, unr: Path | None, rebuild=None, max_items: int = 10) 
     if unr is not None:
         text = text.replace(f"'{unr.stem}.", "'MyLevel.")
     sizes = texpkg.TextureSizes(ucc.GAME_DIR, ucc.WORK, map_file=unr)
-    return review(text, unr.stem if unr else t3d.stem, sizes, rebuild, max_items)
+    r = review(text, unr.stem if unr else t3d.stem, sizes, rebuild, max_items)
+    if unr is not None:  # what the game really draws and collides with
+        try:
+            bsp = bspcheck.check(unr) + bspcheck.warnings(bspcheck.World(unr))
+        except (ValueError, IndexError, struct.error) as ex:
+            bsp = [f"WARN: BSP not read: {ex}"]
+        for x in bsp:
+            sev = "high" if x.startswith("FAIL") else "info"
+            r["findings"].append({"severity": sev, "area": "bsp", "message": x.split(": ", 1)[1], "where": None, "actors": [],
+                                  "fix": "repair_bsp(path, new_name=...) for black holes" if "black hole" in x else None})
+            r["counts"][sev] += 1
+        r["findings"].sort(key=lambda f: (SEV_ORDER[f["severity"]], f["area"]))
+    return r

@@ -54,7 +54,7 @@ Follow "Building a map with the unrealed MCP" in the design skill:
 3. The shared mid, dressed as well.
 4. `mirror_map`, then `orient_spawns()`.
 5. `preview` and `analyze_map`.
-6. `build_map`.
+6. `build_map`. The report must start with `"ready": true`. If it says `NOT READY`, fix the BSP faults it lists and build again; don't hand the map over before. If the user rebuilds it in UnrealEd, run `repair_bsp` afterwards.
 7. `render_view()`: look at the built map, compare with a reference map, improve bare rooms, rebuild.
 8. `map_metrics`.
 9. `compare_maps()` against your last maps: change what repeats (skeleton first, then flag stand, accent, exits, middle, props).
