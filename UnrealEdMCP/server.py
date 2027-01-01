@@ -1978,7 +1978,7 @@ def build_map(filename: str = "", lighting: bool = True, paths: str = "define", 
     def final():
         t3d.write_text(d.to_t3d(), encoding="ascii", errors="replace", newline="")
         return ucc.build(t3d, out, d.texture_packages(), light=lighting, paths=paths, bsp=d.bsp)
-    res = _gated(final, out, d.bsp, lambda: unrbsp.walk_surface_problems(d, out) + unrbsp.missing_faces(d, out, max_items=50) + render3d.invisible_solid(d, out), auto_fix)
+    res = _gated(final, out, d.bsp, lambda: unrbsp.walk_surface_problems(d, out) + unrbsp.missing_faces(d, out, max_items=50) + unrbsp.missing_sheets(d, out) + render3d.invisible_solid(d, out), auto_fix)
     if res.get("bsp", {}).get("settings"):
         save()
     res.pop("probe_results", None)
@@ -2049,7 +2049,7 @@ def _verdict(res: dict, verified: bool = True) -> dict:
 def _patch_faults(pp, out: Path) -> list[str]:
     """Design checks of a patched map, without the faults the author's own build already has at the same place."""
     def faults(d, f):
-        return [x for x in unrbsp.missing_faces(d, f, max_items=50) + render3d.invisible_solid(d, f, max_items=50) if x.startswith("FAIL")]
+        return [x for x in unrbsp.missing_faces(d, f, max_items=50) + unrbsp.missing_sheets(d, f, max_items=50) + render3d.invisible_solid(d, f, max_items=50) if x.startswith("FAIL")]
     mine = faults(pp.combined_doc(), out)
     old = faults(pp.base_doc(), Path(pp.source)) if mine else []
     if not old or len(old) > 12:  # a base that isn't the plain export of the source (a scaled plan) can't excuse anything

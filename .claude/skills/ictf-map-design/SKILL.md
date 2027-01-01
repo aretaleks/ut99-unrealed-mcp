@@ -407,6 +407,7 @@ feel narrow in InstaGib.
 | Invisible solid (build problems) | A closed `nonsolid` brush near semisolid detail: make it semisolid, or an actor. |
 | Look: bases carry no team colour | `tint_base(team)`, `dress_room(team=…)`, `add_team_emblem`. |
 | Hole in the built BSP (build problems) | `build_map` first rebuilds the detail there last or first. If the hole stays, move or remove the brush the message names, or put its corners on a 4–8uu grid. No wall bay on a large diagonal corner. Hand-made tapered solids: scale both outlines by the same factor in x and y, or the sides aren't flat. A hand-made ramp must not end in a knife edge exactly on the floor: let the slope run on 16 below it (`add_stairs(style="ramp")`, `add_walkway` and `add_planks` do). |
+| Piece not drawn / sheet lacks a piece (`NOT READY`) | An invisible step or blocker crosses a water or glass sheet: end it at least 4 below or before the sheet. |
 | Black hole / surface without a texture / solid without collision (`NOT READY`) | Black holes are repaired by `build_map`, or with `repair_bsp` after a rebuild in UnrealEd. Texture: full `Package.Group.Name` of an existing package. Collision: move or re-order the brush at that spot. |
 | Zone portal in the plane of a visible face (build problems) | `build_map` moves it when it can. Otherwise put the portal in the middle of the opening, away from steps and walls. |
 | Prop in the way (lint) | Move it to a corner no route crosses, or beside the door. |

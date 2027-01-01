@@ -242,6 +242,53 @@ def missing_faces(doc, unr: str | Path, step: float = 32, max_items: int = 8) ->
     return out[:max_items] + ([f"... and {len(out) - max_items} more holes"] if len(out) > max_items else [])
 
 
+def missing_sheets(doc, unr: str | Path, step: float = 16, max_items: int = 8) -> list[str]:
+    """Pieces of visible sheets (water, glass, grates) that the built BSP lacks. missing_faces can't see them: a sheet has open
+    space on both sides. A sample counts when the built map is open right before and behind it."""
+    m = world_model(unr)
+    polys = [(np.array(n[:4]), np.array(m.outline(i), float)) for i, n in enumerate(m.nodes)
+             if m.node_polys[i][1] >= 3 and not m.surf_flags[n[5]] & PF_INVISIBLE]
+    polys = [(p, q) for p, q in polys if len(q) >= 3]
+    plane = np.array([p for p, _ in polys]).reshape(-1, 4)
+    out = []
+    for e in doc.elements:
+        if e.kind != "brush" or e.params.get("csg") != "nonsolid" or (e.params.get("actor_flags") or 0) & PF_INVISIBLE:
+            continue
+        loc, faces = doc.brush_polys(e)
+        for p in faces:
+            if (p.flags or 0) & PF_INVISIBLE or (e.params.get("poly_flags") or 0) & PF_INVISIBLE:
+                continue
+            V = np.array(p.verts, float) + np.array(loc, float)
+            nn = sum(np.cross(V[i] - V[0], V[i + 1] - V[0]) for i in range(1, len(V) - 1))
+            if np.linalg.norm(nn) < 512:
+                continue
+            n = nn / np.linalg.norm(nn)
+            a = (V[1] - V[0]) / np.linalg.norm(V[1] - V[0])
+            b = np.cross(n, a)
+            u, v = (V - V[0]) @ a, (V - V[0]) @ b
+            gu, gv = np.meshgrid(np.arange(u.min() + 3.3, u.max(), step), np.arange(v.min() + 4.1, v.max(), step), indexing="ij")
+            P = V[0] + gu.reshape(-1, 1) * a + gv.reshape(-1, 1) * b
+            P = P[_within(V, n, P, -1.0)]
+            if not len(P):
+                continue
+            hit = np.zeros(len(P), bool)
+            for k in np.flatnonzero((np.abs(plane[:, :3] @ n) > .999) & (np.abs(plane[:, :3] @ V[0] - plane[:, 3]) < .6)):
+                hit |= _within(polys[k][1], plane[k, :3], P, .5)
+            miss = [q for q in P[~hit] if all(not m.solid(*(q + s * d * n)) for s in (1, -1) for d in (.5, 2, 6))]
+            if len(miss) >= 2:
+                c = np.mean(miss, 0)
+                out.append(f"FAIL: sheet #{e.id} lacks a piece in the built BSP at {[round(float(x)) for x in c]} ({len(miss)} of {len(P)} "
+                           "samples): a brush crosses it there - end that brush before the sheet, or carve first and add the sheet last")
+    return out[:max_items] + ([f"FAIL: ... and {len(out) - max_items} more sheets"] if len(out) > max_items else [])
+
+
+def _within(V, n, P, tol: float) -> np.ndarray:
+    """Which points P of a plane lie inside the convex polygon V, grown by tol"""
+    E = np.roll(V, -1, 0) - V
+    side = np.einsum("ijk,k->ij", np.cross(E[None], P[:, None] - V[None]), n) / (np.linalg.norm(E, axis=1) + 1e-9)
+    return (side >= -tol).all(1) | (side <= tol).all(1)
+
+
 _samples: dict = {}
 
 
@@ -255,7 +302,8 @@ def _visible_samples(doc, step: float) -> tuple:
         return _samples[key]
     C, N, own, cut, bent = [], [], [], [], []  # bent: how far a rounded face is off flat; UE1 builds it as triangles
     B = [(e, *doc.brush_polys(e)) for e in doc.elements if e.kind == "brush"
-         and e.params.get("csg") in ("semisolid", "add", "subtract") and e.params.get("shape") != "sheet"]
+         and e.params.get("csg") in ("semisolid", "add", "subtract") and e.params.get("shape") != "sheet"
+         and not ((e.params.get("actor_flags") or 0) | (e.params.get("poly_flags") or 0)) & PF_INVISIBLE]  # nobody sees a hole there
     crowd = {}  # 32 uu cells with corners of two or more brushes nearby
     for e, loc, polys in B:
         for c in {tuple(int((v[i] + loc[i]) // 32) for i in range(3)) for p in polys for v in p.verts}:
@@ -303,7 +351,8 @@ def _visible_samples(doc, step: float) -> tuple:
         # .15 here too: just inside the rim of a sunken slope rock is left 1 below, but the floor itself is cut away
         behind = np.where(cut[k:k + 20000] & (sp.state(c - .15 * n) != 0), 1, behind)
         vis[k:k + 20000] = (sp.state(c + n) == 1) & (sp.state(c + .15 * n) == 1) & np.where(cut[k:k + 20000], behind == 0, behind != 1)
-    _samples.clear()
+    if len(_samples) > 1:  # a patched map and its original are checked in turn
+        _samples.clear()
     _samples[key] = C[vis], N[vis], own[vis], np.array(bent)[vis]
     return _samples[key]
 

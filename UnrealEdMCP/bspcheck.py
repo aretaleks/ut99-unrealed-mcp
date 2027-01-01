@@ -7,10 +7,14 @@ more than that, and each part can be wrong while every polygon is there:
   render boxes   The game skips a whole branch of the BSP when its box is out of view. On CTF-Complex-ED3 the boxes of two rooms
                  came out empty (min +65536, max -65536): lamp band, wall and floor were in the BSP and black in the game.
                  -> repaired in the file: a box that misses visible polygons below its node grows to hold them.
+  zone 0         The game doesn't draw a polygon whose zone byte on the viewer's side is 0 ("solid"). The rebuild writes 0 for pieces
+                 inside a solid, also when that solid is invisible: on CTF-Complex-ED3 a strip of water was missing where the
+                 sheet ran through an invisible step along the rim. In the other base the same pieces had got their zone.
+                 -> repaired in the file: the zone of the space the player looks from.
   zone masks     The game skips a branch when its mask lacks the zones in view: a mask must hold every zone below its node.
   hulls          Solid leaves behind a face without a collision hull: players fall or walk through.
 
-`check` reports, `repair` fixes the boxes in place (same file size, nothing else touched), `gate` does both and says whether the
+`check` reports, `repair` fixes boxes and zone bytes in place (same file size, nothing else touched), `gate` does both and says whether the
 map is ready. Calibrated on 51 maps: hulls and masks are clean on all of them; empty boxes hide part of the hedges on
 CTF-Azcanize, whose spots nobody had reported. Zones written on a polygon differ from the zone in front of it on liked maps too
 (polygons across two zones, Anfractuous), so that is only a warning. A rebuild in UnrealEd makes new boxes, so run the gate again after one.
@@ -53,13 +57,16 @@ class World:
             n = p._ci()
             p.pos += 12 * n
         self.masks, self.zones, self.plane_next, self.hull, self.box = [], [], [], [], []
+        self.mask_pos, self.zone_pos = [], []  # file positions
         for _ in range(p._ci()):
+            self.mask_pos.append(p.pos + 16)
             self.masks.append(struct.unpack_from("<Q", D, p.pos + 16)[0])
             p.pos += 25
             r = [p._ci() for _ in range(7)]
             self.plane_next.append(r[4])
             self.hull.append(r[5])
             self.box.append(r[6])
+            self.zone_pos.append(p.pos)
             self.zones.append((D[p.pos], D[p.pos + 1]))
             p.pos += 11
         for _ in range(p._ci()):  # surfs
@@ -139,6 +146,78 @@ def culled(w: World) -> list[dict]:
     return out
 
 
+def unzoned(w: World, only: int | None = None) -> list[dict]:
+    """Drawn polygons with zone 0 on a side players see them from: [{node, side, zone (the right one), area, points, hidden}].
+    hidden: the polygon lies in solid, but only an invisible surface is in front of it. Otherwise open space is right in front
+    and no other polygon is drawn in its place. only: look at this node alone."""
+    m = w.m
+    if not any(a or b for a, b in w.zones):
+        return []  # a map without zones
+    ids = [i for i in range(len(m.nodes)) if m.node_polys[i][1] >= 3]
+    plane = np.array([m.nodes[i][:4] for i in ids])
+    flags = np.array([m.surf_flags[m.nodes[i][5]] for i in ids])
+    Q = [np.array(m.outline(i)) for i in ids]
+    lo3 = np.array([q.min(0) if len(q) >= 3 else np.full(3, np.inf) for q in Q]).reshape(-1, 3) - 4
+    hi3 = np.array([q.max(0) if len(q) >= 3 else np.full(3, -np.inf) for q in Q]).reshape(-1, 3) + 4
+
+    def at(p, tol: float) -> list[int]:
+        """indices into ids of polygons that contain point p"""
+        out = []
+        near = np.flatnonzero(np.abs(plane[:, :3] @ p - plane[:, 3]) < tol)
+        for k in near[(lo3[near] <= p).all(1) & (p <= hi3[near]).all(1)]:
+            q = Q[k]
+            d = np.roll(q, -1, 0) - q
+            s = np.cross(d, p - q) @ plane[k, :3] / (np.linalg.norm(d, axis=1) + 1e-9)
+            if (s >= -.5).all() or (s <= .5).all():
+                out.append(k)
+        return out
+
+    def drawn(p, face) -> bool:
+        for k in at(p, .6):
+            dot = float(plane[k, :3] @ face)
+            if abs(dot) > .99 and not flags[k] & 1 and (dot > 0 or flags[k] & 0x100) and w.zones[ids[k]][1 if dot > 0 else 0]:
+                return True
+        return False
+
+    def seen_from(p, face) -> tuple[int, bool]:
+        """(zone, hidden) of the open space that looks at p, zone 0 if none"""
+        o, z, _ = w.leaf(p + 1.5 * face)
+        if o:
+            return (z, False) if z and not m.solid(*(p + .4 * face)) and not drawn(p, face) else (0, False)
+        h = next((h for h in (4, 8, 16, 32, 64) if w.leaf(p + h * face)[0]), 0)
+        z = w.leaf(p + h * face)[1] if h else 0
+        if not z:
+            return 0, False
+        lo, hi = 1.5, float(h)
+        for _ in range(10):
+            mid = (lo + hi) / 2
+            lo, hi = (mid, hi) if m.solid(*(p + mid * face)) else (lo, mid)
+        skin = at(p + hi * face, .3)
+        return (z, True) if skin and all(flags[k] & 1 for k in skin) and not drawn(p, face) else (0, False)
+
+    out = []
+    for k, i in enumerate(ids):
+        if only not in (None, i):
+            continue
+        sides = [s for s in ((1, 0) if flags[k] & 0x100 else (1,)) if not w.zones[i][s]]
+        s = w.points(i) if sides else None
+        if not s or s[2] < 64:
+            continue
+        q = np.array(m.poly(i))
+        P = [*s[0]] + [(b * q[0] + c * q[j] + d * q[j + 1]) for j in range(1, len(q) - 1) for b, c, d in ((.34, .33, .33), (.6, .2, .2), (.2, .6, .2), (.2, .2, .6))]
+        for side in sides:
+            r = [(z, h, p) for p in P for z, h in [seen_from(p, s[1] if side else -s[1])] if z]
+            if r:
+                zs = [z for z, _, _ in r]
+                out.append(dict(node=i, side=side, zone=max(set(zs), key=zs.count), area=s[2] * len(r) / len(P), points=[p for _, _, p in r],
+                                hidden=sum(h for _, h, _ in r) * 2 > len(r)))
+    return out
+
+
+def _unzoned_places(w: World, hidden: bool) -> list[tuple[list, float]]:
+    return [(p.tolist(), h["area"] / len(h["points"])) for h in unzoned(w) if h["hidden"] == hidden for p in h["points"]]
+
+
 def _places(hits: list[tuple[list, float]], reach: float = 384) -> list[tuple[list, float, int]]:
     """Group (point, area) into places: [(point, area, count)], largest first."""
     out, left = [], list(hits)
@@ -194,7 +273,9 @@ def warnings(w: World) -> list[str]:
         c = P[0]
         if n[2] < -.9 and nd[4] & 1 and fl & 4 and not fl & 0x100 and not w.m.solid(*(c + [0, 0, 8])) and any(w.m.solid(*(c - [0, 0, k])) for k in range(4, 68, 8)):
             water.append((c.tolist(), area))
-    return [f"WARN: surface at {at} carries another zone than the space in front of it: can vanish from some views" for at, _, _ in _places(zone)[:5]] + \
+    return [f"WARN: surface around {at} ({a:.0f} uu^2) has no zone, the game may not draw it. repair_bsp writes it" for at, a, _ in
+            _places(_unzoned_places(w, False))[:5]] + \
+           [f"WARN: surface at {at} carries another zone than the space in front of it: can vanish from some views" for at, _, _ in _places(zone)[:5]] + \
            [f"WARN: water sheet at {at} is drawn from below only: nobody standing over it sees it. Make it two-sided" for at, _, _ in _places(water)[:5]]
 
 
@@ -221,6 +302,8 @@ def check(unr: str | Path) -> list[str]:
             seen.setdefault(tuple(p.round(1)), h["area"] / len(h["points"]))
     for name, hits, fix in (
             ("black hole: the game skips visible surface", list(seen.items()), "run bspcheck.repair on the built map"),
+            ("piece not drawn: it has no zone and lies in an invisible solid", _unzoned_places(w, True),
+             "run bspcheck.repair; better, end the invisible brush before the surface"),
             ("surface without a texture", bare_faults(w), "the texture's package wasn't loaded: check its name, or use Package.Group.Name"),
             ("wrong zone mask: surface disappears from some views", mask_faults(w), "move or re-create the zone portal nearby"),
             ("solid without collision: players fall or walk through", hull_faults(w), "move or re-order the brush there")):
@@ -232,10 +315,11 @@ def check(unr: str | Path) -> list[str]:
 
 
 def repair(unr: str | Path) -> list[str]:
-    """Grow render boxes that miss visible surface, in the file. Returns one line per place; empty when nothing was wrong."""
+    """Grow render boxes that miss visible surface and give visible polygons without a zone theirs, in the file. Returns one line
+    per place; empty when nothing was wrong."""
     w = World(unr)
-    hits = culled(w)
-    if not hits:
+    hits, bare = culled(w), unzoned(w)
+    if not hits and not bare:
         return []
     need: dict[int, list] = {}
     for h in hits:
@@ -251,15 +335,26 @@ def repair(unr: str | Path) -> list[str]:
         if not np.allclose(struct.unpack_from("<6f", data, at), old):
             raise ValueError("file and model disagree about the render boxes")
         struct.pack_into("<6fB", data, at, *map(float, lo), *map(float, hi), 1)
+    up: dict[int, int] = {j: i for i, k in enumerate(w.kids) for j in k}
+    for h in bare:
+        data[w.zone_pos[h["node"]] + h["side"]] = h["zone"]
+        i = h["node"]
+        while i is not None:  # the masks above must let this zone through
+            old_mask = struct.unpack_from("<Q", data, w.mask_pos[i])[0]
+            struct.pack_into("<Q", data, w.mask_pos[i], old_mask | 1 << h["zone"])
+            i = up.get(i)
     tmp = w.path.with_suffix(".bspfix")
     tmp.write_bytes(data)
-    left = culled(World(tmp))
-    if left:
+    v = World(tmp)
+    left = len(culled(v)) + len(unzoned(v))
+    if left or v.zones == w.zones and bare:
         tmp.unlink()
-        raise ValueError(f"{len(left)} culled faces left after the repair")
+        raise ValueError(f"{left} faces still not drawn after the repair")
     tmp.replace(w.path)
     seen = {tuple(p.round(1)): h["area"] / len(h["points"]) for h in hits for p in h["points"]}
-    return [f"black hole around {at}: {a:.0f} uu^2 the game would have skipped, render boxes corrected" for at, a, _ in _places(list(seen.items()))]
+    return [f"black hole around {at}: {a:.0f} uu^2 the game would have skipped, render boxes corrected" for at, a, _ in _places(list(seen.items()))] + [
+        f"piece not drawn around {at}: {a:.0f} uu^2 without a zone, zone written" for at, a, _ in
+        _places([(p.tolist(), h["area"] / len(h["points"])) for h in bare for p in h["points"]])]
 
 
 def gate(unr: str | Path, other: list[str] = ()) -> dict:

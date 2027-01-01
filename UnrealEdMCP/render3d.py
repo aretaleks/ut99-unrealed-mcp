@@ -209,7 +209,7 @@ def _lights(pkg: Package) -> np.ndarray:
 
 
 def _never_drawn(unr) -> set[int]:
-    """Nodes under an empty render box: the game never draws them, so pictures show the black hole players see."""
+    """Nodes under an empty render box or without a zone: the game never draws them, so pictures show the hole players see."""
     try:
         w = bspcheck.World(unr)
     except (ValueError, IndexError, struct.error):
@@ -221,7 +221,7 @@ def _never_drawn(unr) -> set[int]:
         if off:
             out.add(i)
         st += [(j, off) for j in w.kids[i]]
-    return out
+    return out | {h["node"] for h in bspcheck.unzoned(w)}
 
 
 class Scene:
